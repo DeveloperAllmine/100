@@ -1,0 +1,45 @@
+{
+  "common": {
+    "error": "Something went wrong. Please try again.",
+    "cancel": "Cancel",
+    "retry": "Try again"
+  },
+  "signIn": {
+    "title": "100",
+    "subtitle": "One photo a day, for 100 days.",
+    "email": "Email address",
+    "sendCode": "Send code",
+    "codeSent": "We sent a 6-digit code to {email}.",
+    "code": "6-digit code",
+    "verify": "Sign in",
+    "changeEmail": "Use a different email",
+    "resend": "Send a new code"
+  },
+  "home": {
+    "empty": {
+      "title": "Start your 100 days",
+      "body": "Upload your first photo to begin. Then come back every day and add one more.",
+      "cta": "Upload first photo"
+    },
+    "started": {
+      "title": "Congratulations, you've started!",
+      "body": "Day 1 is done. Your next 99 days are waiting in the calendar."
+    },
+    "day": "Day {day} of {total}",
+    "streak": "{count} day streak",
+    "completed": "{count} uploaded",
+    "upload": "Add today's photo",
+    "replace": "Replace today's photo",
+    "finished": {
+      "title": "You made it to 100 days!",
+      "cta": "Start a new challenge"
+    },
+    "source": {
+      "title": "Today's photo",
+      "camera": "Take a photo",
+      "library": "Choose from library"
+    },
+    "cameraDenied": "Camera access is off. You can turn it on in Settings.",
+    "signOut": "Sign out"
+  }
+}

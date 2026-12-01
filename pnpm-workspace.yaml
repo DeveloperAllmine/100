@@ -1,0 +1,11 @@
+packages:
+  - "apps/*"
+
+# Expo/React Native araç zinciri (Metro, autolinking, Gradle, CocoaPods) düz bir node_modules bekler.
+nodeLinker: hoisted
+
+# pnpm, burada listelenmeyen bağımlılıkların install script'lerini çalıştırmaz.
+allowBuilds:
+  esbuild: true
+  unrs-resolver: true
+  "@nestjs/core": false
