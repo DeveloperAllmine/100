@@ -27,3 +27,9 @@ export function summarize(startDate: string, today: string, photoDays: string[])
     uploadedToday: done.has(today),
   };
 }
+
+/** Kullanıcının yazdığını LIKE kalıbına çevirir; `%` ve `_` harfiyen aranır. */
+export function likePattern(query: string, match: 'contains' | 'prefix' = 'contains') {
+  const escaped = query.replace(/[\\%_]/g, '\\$&');
+  return match === 'prefix' ? `${escaped}%` : `%${escaped}%`;
+}

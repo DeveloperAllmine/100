@@ -116,3 +116,9 @@ export async function setUsername(username: string) {
   if (!response.ok) throw new Error(`API ${response.status}`);
   return ((await response.json()) as { profile: Profile }).profile;
 }
+
+export type UserResult = { userId: string; name: string; following: boolean };
+
+/** Kullanıcı adına göre kişiler, başlığa göre public challenge'lar */
+export const search = async (query: string, signal?: AbortSignal) =>
+  json<{ users: UserResult[]; challenges: ChallengeCard[] }>(await auth.fetch(`/search?q=${encodeURIComponent(query)}`, { signal }));

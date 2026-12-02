@@ -97,5 +97,13 @@
     "requests": "Join requests ({count})",
     "approve": "Approve",
     "decline": "Decline"
+  },
+  "search": {
+    "title": "Search",
+    "open": "Search",
+    "placeholder": "People and challenges",
+    "none": "Nothing found for \"{query}\".",
+    "people": "People",
+    "challenges": "Challenges"
   }
 }
