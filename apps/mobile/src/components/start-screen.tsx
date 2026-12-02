@@ -11,12 +11,8 @@ import { ThemedView } from './themed-view';
 
 const HOLD_MS = 1200;
 
-/** Challenge başlamadan önceki ekran: düğme basılı tutulunca sayfa renkle dolar, sonra ilk fotoğraf istenir. */
-export function StartScreen(props: {
-  uploading: boolean;
-  onPick: (source: 'camera' | 'library') => void;
-  onSignOut: () => void;
-}) {
+/** Challenge'ın ilk fotoğrafından önceki ekran: düğme basılı tutulunca sayfa renkle dolar, sonra ilk fotoğraf istenir. */
+export function StartScreen(props: { uploading: boolean; onPick: (source: 'camera' | 'library') => void; onBack: () => void }) {
   const { t } = useTranslationOTA();
   const fill = useAnimatedValue(0);
   const [filled, setFilled] = useState(false);
@@ -45,9 +41,7 @@ export function StartScreen(props: {
 
   return (
     <ThemedView style={styles.fill}>
-      <Animated.View
-        style={[styles.rising, { backgroundColor: Accent, height: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]}
-      />
+      <Animated.View style={[styles.rising, { backgroundColor: Accent, height: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
       <SafeAreaView style={styles.content}>
         <ThemedText type="subtitle">{t('home.start.title', {}, "Ready? Let's start")}</ThemedText>
         <ThemedText themeColor="textSecondary">{t('home.start.body', {}, 'One photo a day, for 100 days.')}</ThemedText>
@@ -59,9 +53,9 @@ export function StartScreen(props: {
           accessibilityActions={[{ name: 'activate' }]}
           onAccessibilityAction={() => setFilled(true)}
         />
-        <Pressable accessibilityRole="button" onPress={props.onSignOut} style={styles.link}>
+        <Pressable accessibilityRole="button" onPress={props.onBack} style={styles.link}>
           <ThemedText type="link" themeColor="textSecondary">
-            {t('home.signOut')}
+            {t('common.back', {}, 'Back')}
           </ThemedText>
         </Pressable>
       </SafeAreaView>

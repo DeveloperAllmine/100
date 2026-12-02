@@ -108,7 +108,7 @@ export default function FeedScreen() {
                 <View style={styles.fill}>
                   <ThemedText type="smallBold">{item.name}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {t('feed.day', { day: item.dayNumber }, `Day ${item.dayNumber}`)}
+                    {item.challengeTitle} · {t('feed.day', { day: item.dayNumber }, `Day ${item.dayNumber}`)}
                   </ThemedText>
                 </View>
                 <Button

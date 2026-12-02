@@ -53,6 +53,8 @@ export default function RootLayout() {
               <Stack.Protected guard={user !== null && !needsUsername}>
                 <Stack.Screen name="index" />
                 <Stack.Screen name="feed" />
+                <Stack.Screen name="challenge/[id]" />
+                <Stack.Screen name="challenge/new" options={{ presentation: 'modal' }} />
               </Stack.Protected>
               <Stack.Protected guard={user !== null && !!needsUsername}>
                 <Stack.Screen name="username" />

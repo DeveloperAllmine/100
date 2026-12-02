@@ -24,44 +24,101 @@ describe('100 API (e2e)', () => {
 
   afterAll(() => app.close());
 
-  const upload = (user: string, file = PNG, name = 'a.png') =>
-    request(app.getHttpServer()).post('/photos').set('Authorization', `Bearer ${user}`).field('timezone', 'Europe/Istanbul').attach('photo', file, name);
+  const as = (user: string) => ({
+    get: (path: string) => request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${user}`),
+    post: (path: string) => request(app.getHttpServer()).post(path).set('Authorization', `Bearer ${user}`),
+    put: (path: string) => request(app.getHttpServer()).put(path).set('Authorization', `Bearer ${user}`),
+    delete: (path: string) => request(app.getHttpServer()).delete(path).set('Authorization', `Bearer ${user}`),
+  });
+
+  /** Kişinin kendi kurduğu challenge; ilk istekte kurulur. */
+  const own = new Map<string, string>();
+  const ownChallenge = async (user: string) => {
+    if (!own.has(user)) {
+      const { body } = await as(user).post('/challenges').send({ title: `${user}'s 100`, timezone: 'Europe/Istanbul' }).expect(201);
+      own.set(user, body.challenge.id);
+    }
+    return own.get(user)!;
+  };
+  const uploadTo = (user: string, id: string, file = PNG, name = 'a.png') => as(user).post(`/challenges/${id}/photos`).attach('photo', file, name);
+  /** Kişinin kendi challenge'ına yükler; `.expect(status)` supertest'teki gibi. */
+  const upload = (user: string, file = PNG, name = 'a.png') => ({
+    expect: (status: number) => ownChallenge(user).then((id) => uploadTo(user, id, file, name).expect(status)),
+  });
 
   it('rejects requests without a token', async () => {
-    await request(app.getHttpServer()).get('/challenge').expect(401);
-    await request(app.getHttpServer()).post('/photos').attach('photo', PNG, 'a.png').expect(401);
+    await request(app.getHttpServer()).get('/challenges').expect(401);
+    await request(app.getHttpServer()).post('/challenges').send({ title: 'x', timezone: 'UTC' }).expect(401);
+    await request(app.getHttpServer()).post('/challenges/00000000-0000-0000-0000-000000000000/photos').attach('photo', PNG, 'a.png').expect(401);
   });
 
-  it('has no challenge before the first photo', async () => {
-    await request(app.getHttpServer()).get('/challenge').set('Authorization', 'Bearer ada').expect(200, { challenge: null });
+  it('has no challenges before one is created', async () => {
+    await as('ada').get('/challenges').expect(200, { mine: [], discover: [] });
   });
 
-  it('starts the challenge with the first photo and serves it', async () => {
+  it('refuses a challenge without a title, with a long one or with a bad time zone', async () => {
+    await as('ada').post('/challenges').send({ title: '  ', timezone: 'UTC' }).expect(400);
+    await as('ada').post('/challenges').send({ title: 'a'.repeat(61), timezone: 'UTC' }).expect(400);
+    await as('ada').post('/challenges').send({ title: 'ok', description: 'a'.repeat(501), timezone: 'UTC' }).expect(400);
+    await as('ada').post('/challenges').send({ title: 'ok' }).expect(400);
+    await as('ada').post('/challenges').send({ title: 'ok', timezone: 'Not/AZone' }).expect(400);
+    await as('ada').get('/challenges').expect(200, { mine: [], discover: [] });
+  });
+
+  it('creates a challenge and makes its owner the first member, on day 1', async () => {
+    const { body } = await as('ada').post('/challenges').send({ title: ' Morning walks ', description: 'A photo on every walk', timezone: 'Europe/Istanbul' }).expect(201);
+    own.set('ada', body.challenge.id);
+    expect(body.challenge).toMatchObject({ title: 'Morning walks', description: 'A photo on every walk', ownerId: 'ada', memberCount: 1 });
+    expect(body.challenge.progress).toMatchObject({ dayNumber: 1, totalDays: 100, completed: 0, streak: 0, uploadedToday: false, photos: [] });
+    expect(body.challenge.progress.startDate).toBe(body.challenge.progress.today);
+  });
+
+  it("takes today's photo and serves it", async () => {
     const { body } = await upload('ada').expect(201);
-    expect(body.challenge).toMatchObject({ dayNumber: 1, totalDays: 100, completed: 1, streak: 1, uploadedToday: true, finished: false });
-    expect(body.challenge.startDate).toBe(body.challenge.today);
-    const photo = await request(app.getHttpServer()).get(new URL(body.challenge.photos[0].url).pathname).expect(200);
+    expect(body.challenge.progress).toMatchObject({ dayNumber: 1, completed: 1, streak: 1, uploadedToday: true, finished: false });
+    const photo = await request(app.getHttpServer()).get(new URL(body.challenge.progress.photos[0].url).pathname).expect(200);
     expect(photo.headers['content-type']).toBe('image/png');
   });
 
-  it('replaces the photo of the same day and keeps users apart', async () => {
+  it('replaces the photo of the same day', async () => {
     const { body } = await upload('ada').expect(201);
-    expect(body.challenge.photos).toHaveLength(1);
-    await request(app.getHttpServer()).get('/challenge').set('Authorization', 'Bearer grace').expect(200, { challenge: null });
+    expect(body.challenge.progress.photos).toHaveLength(1);
   });
 
   it('refuses files that are not images, whatever they are called', async () => {
     await upload('ada', Buffer.from('<script>alert(1)</script>'), 'a.png').expect(415);
   });
 
-  it('refuses an invalid time zone', async () => {
-    await request(app.getHttpServer()).post('/photos').set('Authorization', 'Bearer linus').field('timezone', 'Not/AZone').attach('photo', PNG, 'a.png').expect(400);
+  it('lets others find, join and post to a challenge, each from their own day 1', async () => {
+    const id = await ownChallenge('ada');
+    const { body: list } = await as('turing').get('/challenges').expect(200);
+    expect(list.mine).toEqual([]);
+    expect(list.discover).toEqual([expect.objectContaining({ id, title: 'Morning walks', memberCount: 1 })]);
+    const { body: before } = await as('turing').get(`/challenges/${id}`).expect(200);
+    expect(before.challenge.progress).toBeNull();
+    await uploadTo('turing', id).expect(404);
+
+    await as('turing').post(`/challenges/${id}/join`).send({ timezone: 'Not/AZone' }).expect(400);
+    const { body: joined } = await as('turing').post(`/challenges/${id}/join`).send({ timezone: 'America/New_York' }).expect(200);
+    expect(joined.challenge).toMatchObject({ memberCount: 2, progress: { dayNumber: 1, completed: 0 } });
+    await as('turing').post(`/challenges/${id}/join`).send({ timezone: 'UTC' }).expect(200);
+
+    const { body: posted } = await uploadTo('turing', id).expect(201);
+    expect(posted.challenge.progress.completed).toBe(1);
+    const { body: ada } = await as('ada').get(`/challenges/${id}`).expect(200);
+    expect(ada.challenge).toMatchObject({ memberCount: 2, progress: { completed: 1 } });
+    expect(ada.challenge.progress.photos[0].url).not.toBe(posted.challenge.progress.photos[0].url);
+
+    const { body: after } = await as('turing').get('/challenges').expect(200);
+    expect(after.mine).toEqual([expect.objectContaining({ id, progress: expect.objectContaining({ completed: 1 }) })]);
+    expect(after.discover).toEqual([]);
   });
 
-  const as = (user: string) => ({
-    get: (path: string) => request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${user}`),
-    put: (path: string) => request(app.getHttpServer()).put(path).set('Authorization', `Bearer ${user}`),
-    delete: (path: string) => request(app.getHttpServer()).delete(path).set('Authorization', `Bearer ${user}`),
+  it('answers unknown and malformed challenge ids', async () => {
+    await as('ada').get('/challenges/00000000-0000-0000-0000-000000000000').expect(404);
+    await as('ada').post('/challenges/00000000-0000-0000-0000-000000000000/join').send({ timezone: 'UTC' }).expect(404);
+    await as('ada').get('/challenges/nope').expect(400);
+    await uploadTo('ada', 'nope').expect(400);
   });
 
   describe('profile', () => {
@@ -110,7 +167,7 @@ describe('100 API (e2e)', () => {
       const { body } = await as('linus').get('/feed').expect(200);
       // Yeni olan önce: grace, ada'dan sonra yükledi.
       expect(body.posts.map((post: { userId: string }) => post.userId)).toEqual(['grace', 'ada']);
-      expect(body.posts[0]).toMatchObject({ dayNumber: 1, following: false, name: 'grace' });
+      expect(body.posts[0]).toMatchObject({ dayNumber: 1, following: false, name: 'grace', challengeTitle: "grace's 100" });
       expect(body.next).toBeNull();
       await request(app.getHttpServer()).get(new URL(body.posts[0].url).pathname).expect(200);
     });

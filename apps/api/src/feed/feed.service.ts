@@ -4,7 +4,7 @@ import { StorageDisk } from '@nestjs/storage';
 import { and, desc, eq, inArray, isNotNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import { daysBetween } from '../challenge/challenge.js';
 import type { Database } from '../db/db.js';
-import { challenges, follows, photos, profiles } from '../db/schema.js';
+import { challengeMembers, challenges, follows, photos, profiles } from '../db/schema.js';
 
 const PAGE_SIZE = 20;
 /** Akışa ve öneri listesine katılan, takip edilmeyen kişi sayısı */
@@ -35,12 +35,12 @@ export class FeedService {
   async suggested(userId: string) {
     const followees = this.db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, userId));
     const rows = await this.db
-      .select({ userId: challenges.userId, name: profiles.username })
-      .from(challenges)
-      .innerJoin(profiles, eq(profiles.userId, challenges.userId))
-      .where(and(ne(challenges.userId, userId), notInArray(challenges.userId, followees)))
-      .groupBy(challenges.userId, profiles.username)
-      .orderBy(sql`md5(${challenges.userId} || ${userId}::text || current_date::text)`)
+      .select({ userId: challengeMembers.userId, name: profiles.username })
+      .from(challengeMembers)
+      .innerJoin(profiles, eq(profiles.userId, challengeMembers.userId))
+      .where(and(ne(challengeMembers.userId, userId), notInArray(challengeMembers.userId, followees)))
+      .groupBy(challengeMembers.userId, profiles.username)
+      .orderBy(sql`md5(${challengeMembers.userId} || ${userId}::text || current_date::text)`)
       .limit(SUGGESTED);
     return rows;
   }
@@ -54,19 +54,22 @@ export class FeedService {
     const rows = await this.db
       .select({
         id: photos.id,
-        userId: challenges.userId,
+        userId: photos.userId,
         name: profiles.username,
-        startDate: challenges.startDate,
+        challengeId: photos.challengeId,
+        challengeTitle: challenges.title,
+        startDate: challengeMembers.startDate,
         day: photos.day,
         key: photos.key,
         createdAt: photos.createdAt,
         followerId: follows.followerId,
       })
       .from(photos)
-      .innerJoin(challenges, eq(photos.challengeId, challenges.id))
-      .innerJoin(profiles, eq(profiles.userId, challenges.userId))
-      .leftJoin(follows, and(eq(follows.followerId, userId), eq(follows.followeeId, challenges.userId)))
-      .where(and(or(isNotNull(follows.followerId), inArray(challenges.userId, suggested)), before ? lt(photos.createdAt, before) : undefined))
+      .innerJoin(challengeMembers, and(eq(challengeMembers.challengeId, photos.challengeId), eq(challengeMembers.userId, photos.userId)))
+      .innerJoin(challenges, eq(challenges.id, photos.challengeId))
+      .innerJoin(profiles, eq(profiles.userId, photos.userId))
+      .leftJoin(follows, and(eq(follows.followerId, userId), eq(follows.followeeId, photos.userId)))
+      .where(and(or(isNotNull(follows.followerId), inArray(photos.userId, suggested)), before ? lt(photos.createdAt, before) : undefined))
       .orderBy(desc(photos.createdAt))
       .limit(PAGE_SIZE);
     return {
@@ -74,6 +77,8 @@ export class FeedService {
         id: row.id,
         userId: row.userId,
         name: row.name,
+        challengeId: row.challengeId,
+        challengeTitle: row.challengeTitle,
         url: this.disk.url(row.key),
         dayNumber: daysBetween(row.startDate, row.day) + 1,
         createdAt: row.createdAt.toISOString(),

@@ -2,7 +2,8 @@ import { File } from 'expo-file-system';
 
 import { auth } from './auth';
 
-export type Challenge = {
+/** Üyenin bir challenge'daki 100 günü */
+export type Progress = {
   startDate: string;
   today: string;
   totalDays: number;
@@ -14,25 +15,54 @@ export type Challenge = {
   photos: { day: string; url: string }[];
 };
 
-async function challengeFrom(response: Response): Promise<Challenge | null> {
+export type ChallengeCard = {
+  id: string;
+  title: string;
+  description: string;
+  ownerId: string;
+  /** Kuran kişi kullanıcı adı seçmediyse null */
+  ownerName: string | null;
+  memberCount: number;
+};
+
+/** `progress` null ise kişi bu challenge'a katılmamış. */
+export type Challenge = ChallengeCard & { progress: Progress | null };
+
+async function json<T>(response: Response) {
   if (!response.ok) throw new Error(`API ${response.status}`);
-  return ((await response.json()) as { challenge: Challenge | null }).challenge;
+  return (await response.json()) as T;
 }
 
-export const getChallenge = async () => challengeFrom(await auth.fetch('/challenge'));
+const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-export async function uploadPhoto(uri: string) {
+const send = (path: string, body: object) => auth.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+/** Katıldığın challenge'lar ve katılabileceğin yeniler */
+export const listChallenges = async () =>
+  json<{ mine: (ChallengeCard & { progress: Progress })[]; discover: ChallengeCard[] }>(await auth.fetch('/challenges'));
+
+export const getChallenge = async (id: string) => (await json<{ challenge: Challenge }>(await auth.fetch(`/challenges/${encodeURIComponent(id)}`))).challenge;
+
+export const createChallenge = async (title: string, description: string) =>
+  (await json<{ challenge: Challenge }>(await send('/challenges', { title, description, timezone: timezone() }))).challenge;
+
+export const joinChallenge = async (id: string) =>
+  (await json<{ challenge: Challenge }>(await send(`/challenges/${encodeURIComponent(id)}/join`, { timezone: timezone() }))).challenge;
+
+export async function uploadPhoto(id: string, uri: string) {
   const form = new FormData();
   // Expo'nun fetch'i React Native'in { uri } parçalarını kabul etmez; dosya Blob arayüzlü File olarak verilir.
   form.append('photo', new File(uri) as unknown as Blob);
-  form.append('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
-  return (await challengeFrom(await auth.fetch('/photos', { method: 'POST', body: form })))!;
+  const response = await auth.fetch(`/challenges/${encodeURIComponent(id)}/photos`, { method: 'POST', body: form });
+  return (await json<{ challenge: Challenge }>(response)).challenge;
 }
 
 export type FeedPost = {
   id: string;
   userId: string;
   name: string;
+  challengeId: string;
+  challengeTitle: string;
   url: string;
   dayNumber: number;
   createdAt: string;

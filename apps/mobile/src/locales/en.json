@@ -3,7 +3,8 @@
     "error": "Something went wrong. Please try again.",
     "cancel": "Cancel",
     "retry": "Try again",
-    "continue": "Continue"
+    "continue": "Continue",
+    "back": "Back"
   },
   "signIn": {
     "title": "100",
@@ -71,5 +72,21 @@
     "rules": "3–20 characters: letters, numbers, _ and .",
     "taken": "That username is taken.",
     "save": "Continue"
+  },
+  "challenge": {
+    "mine": "Your challenges",
+    "none": "Create a challenge or join one below.",
+    "create": "New challenge",
+    "discover": "Join a challenge",
+    "meta": "by {owner} · {count} joined",
+    "join": "Join",
+    "joinHint": "Your day 1 starts the day you join.",
+    "new": {
+      "title": "New challenge",
+      "subtitle": "One photo a day, for 100 days. Others can join and start from their own day 1.",
+      "name": "Name",
+      "description": "What is it about? (optional)",
+      "create": "Create"
+    }
   }
 }
