@@ -53,5 +53,15 @@
       "title": "{count} day streak!",
       "body": "Come back tomorrow to keep it going."
     }
+  },
+  "feed": {
+    "title": "Feed",
+    "back": "Back",
+    "open": "Feed",
+    "empty": "No photos yet. Check back soon.",
+    "day": "Day {day}",
+    "follow": "Follow",
+    "unfollow": "Unfollow",
+    "photoLabel": "Photo by {name}, day {day}"
   }
 }

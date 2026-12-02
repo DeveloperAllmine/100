@@ -1,4 +1,4 @@
-import { date, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { date, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 export const challenges = pgTable(
   'challenges',
@@ -28,4 +28,15 @@ export const photos = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique().on(t.challengeId, t.day)],
+);
+
+/** Kim kimi takip ediyor; kullanıcılar Multi Auth kimlikleriyle anılır (ayrı kullanıcı tablosu yok). */
+export const follows = pgTable(
+  'follows',
+  {
+    followerId: text().notNull(),
+    followeeId: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followeeId] })],
 );
