@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
@@ -105,12 +105,12 @@ export default function FeedScreen() {
           renderItem={({ item }) => (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
-                <View style={styles.fill}>
+                <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/user/[id]', params: { id: item.userId } })} style={styles.fill}>
                   <ThemedText type="smallBold">{item.name}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
                     {item.challengeTitle} · {t('feed.day', { day: item.dayNumber }, `Day ${item.dayNumber}`)}
                   </ThemedText>
-                </View>
+                </Pressable>
                 <Button
                   title={item.following ? t('feed.unfollow', {}, 'Unfollow') : t('feed.follow', {}, 'Follow')}
                   loading={pending === item.userId}

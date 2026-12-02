@@ -97,7 +97,9 @@ export default function SearchScreen() {
         {data?.users.length ? <ThemedText type="smallBold">{t('search.people', {}, 'People')}</ThemedText> : null}
         {data?.users.map((user) => (
           <View key={user.userId} style={row}>
-            <ThemedText style={styles.fill}>{user.name}</ThemedText>
+            <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/user/[id]', params: { id: user.userId } })} style={styles.fill}>
+              <ThemedText>{user.name}</ThemedText>
+            </Pressable>
             <Button
               title={user.following ? t('feed.unfollow', {}, 'Unfollow') : t('feed.follow', {}, 'Follow')}
               loading={pending === user.userId}

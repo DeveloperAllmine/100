@@ -122,3 +122,18 @@ export type UserResult = { userId: string; name: string; following: boolean };
 /** Kullanıcı adına göre kişiler, başlığa göre public challenge'lar */
 export const search = async (query: string, signal?: AbortSignal) =>
   json<{ users: UserResult[]; challenges: ChallengeCard[] }>(await auth.fetch(`/search?q=${encodeURIComponent(query)}`, { signal }));
+
+export type UserProfile = {
+  userId: string;
+  name: string;
+  followerCount: number;
+  followingCount: number;
+  /** Sen onu takip ediyorsun */
+  following: boolean;
+  /** O seni takip ediyor */
+  followsYou: boolean;
+};
+
+/** Kişinin profili ve üyesi olduğu challenge'lar */
+export const getUser = async (userId: string) =>
+  json<{ profile: UserProfile; challenges: ChallengeCard[] }>(await auth.fetch(`/users/${encodeURIComponent(userId)}`));

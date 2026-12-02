@@ -10,13 +10,14 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { listChallenges } from '@/lib/api';
-import { auth } from '@/lib/auth';
+import { auth, useUser } from '@/lib/auth';
 
 type Lists = Awaited<ReturnType<typeof listChallenges>>;
 
 export default function HomeScreen() {
   const { t } = useTranslationOTA();
   const theme = useTheme();
+  const user = useUser();
   /** undefined = yükleniyor */
   const [lists, setLists] = useState<Lists | undefined>(undefined);
   const [failed, setFailed] = useState(false);
@@ -111,6 +112,11 @@ export default function HomeScreen() {
           <Link href="/search" style={styles.link}>
             <ThemedText type="link">{t('search.open', {}, 'Search')}</ThemedText>
           </Link>
+          {user ? (
+            <Link href={{ pathname: '/user/[id]', params: { id: user.id } }} style={styles.link}>
+              <ThemedText type="link">{t('profile.open', {}, 'Profile')}</ThemedText>
+            </Link>
+          ) : null}
           <Pressable accessibilityRole="button" onPress={() => void auth.logout()} style={styles.link}>
             <ThemedText type="link" themeColor="textSecondary">
               {t('home.signOut')}

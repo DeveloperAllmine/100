@@ -54,6 +54,7 @@ export default function RootLayout() {
                 <Stack.Screen name="index" />
                 <Stack.Screen name="feed" />
                 <Stack.Screen name="search" />
+                <Stack.Screen name="user/[id]" />
                 <Stack.Screen name="challenge/[id]" />
                 <Stack.Screen name="challenge/new" options={{ presentation: 'modal' }} />
               </Stack.Protected>

@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { StorageDisk } from '@nestjs/storage';
-import { and, asc, desc, eq, ilike, inArray, isNotNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { daysBetween, likePattern } from '../challenge/challenge.js';
 import type { Database } from '../db/db.js';
@@ -30,6 +30,29 @@ export class FeedService {
 
   async unfollow(userId: string, followeeId: string) {
     await this.db.delete(follows).where(and(eq(follows.followerId, userId), eq(follows.followeeId, followeeId)));
+  }
+
+  /** Kişinin profili: takipçi ve takip ettiği sayısı, onu takip edip etmediğin ve seni takip edip etmediği. */
+  async profile(viewerId: string, userId: string) {
+    const [user] = await this.db.select({ userId: profiles.userId, name: profiles.username }).from(profiles).where(eq(profiles.userId, userId));
+    if (!user) throw new NotFoundException();
+    const [[followers], [followees], edges] = await Promise.all([
+      this.db.select({ count: count() }).from(follows).where(eq(follows.followeeId, userId)),
+      this.db.select({ count: count() }).from(follows).where(eq(follows.followerId, userId)),
+      this.db
+        .select({ followerId: follows.followerId })
+        .from(follows)
+        .where(
+          or(and(eq(follows.followerId, viewerId), eq(follows.followeeId, userId)), and(eq(follows.followerId, userId), eq(follows.followeeId, viewerId))),
+        ),
+    ]);
+    return {
+      ...user,
+      followerCount: followers.count,
+      followingCount: followees.count,
+      following: edges.some((edge) => edge.followerId === viewerId && viewerId !== userId),
+      followsYou: edges.some((edge) => edge.followerId === userId && viewerId !== userId),
+    };
   }
 
   /** Kullanıcı adında `query` geçen kişiler; adı `query` ile başlayanlar önce. */

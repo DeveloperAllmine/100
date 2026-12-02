@@ -105,5 +105,13 @@
     "none": "Nothing found for \"{query}\".",
     "people": "People",
     "challenges": "Challenges"
+  },
+  "profile": {
+    "followsYou": "Follows you",
+    "followers": "Followers",
+    "following": "Following",
+    "challenges": "Challenges",
+    "noChallenges": "Not in any challenge yet.",
+    "open": "Profile"
   }
 }

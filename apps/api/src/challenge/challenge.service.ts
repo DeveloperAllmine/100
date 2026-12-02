@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { StorageDisk } from '@nestjs/storage';
+import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, count, desc, eq, ilike, inArray, notInArray } from 'drizzle-orm';
 import type { Database } from '../db/db.js';
 import { challengeMembers, challenges, photos, profiles } from '../db/schema.js';
@@ -12,6 +13,9 @@ const DESCRIPTION_MAX = 500;
 const DISCOVER = 20;
 
 type Member = typeof challengeMembers.$inferSelect;
+
+/** Profili açılan kişinin üyeliği; üye sayısını tutan challengeMembers'tan ayrı */
+const member = alias(challengeMembers, 'member');
 
 /** Geçersiz saat dilimi 400 olsun; hata yalnızca burada yakalanır. */
 function today(timezone: string) {
@@ -104,6 +108,17 @@ export class ChallengeService {
       })),
       discover: discover.map((card) => ({ ...card, requested: requested.has(card.id) })),
     };
+  }
+
+  /** Kişinin üyesi olduğu challenge'lar, yeni katıldığı önce; private olanların yalnızca bilgileri görünür. */
+  ofUser(userId: string) {
+    return this.cards()
+      .innerJoin(
+        member,
+        and(eq(member.challengeId, challenges.id), eq(member.userId, userId), eq(member.status, 'active')),
+      )
+      .groupBy(challenges.id, profiles.username, member.joinedAt)
+      .orderBy(desc(member.joinedAt));
   }
 
   /** Başlığında `query` geçen public challenge'lar, yeni olan önce. */
