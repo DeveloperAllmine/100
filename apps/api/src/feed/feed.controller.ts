@@ -1,11 +1,15 @@
 import { BadRequestException, Controller, Delete, Get, Param, Put, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, UserId } from '../auth/auth.guard.js';
+import { ChallengeService } from '../challenge/challenge.service.js';
 import { FeedService } from './feed.service.js';
 
 @Controller()
 @UseGuards(AuthGuard)
 export class FeedController {
-  constructor(private readonly feedService: FeedService) {}
+  constructor(
+    private readonly feedService: FeedService,
+    private readonly challenges: ChallengeService,
+  ) {}
 
   @Get('feed')
   feed(@UserId() userId: string, @Query('before') before?: string) {
@@ -17,6 +21,13 @@ export class FeedController {
   @Get('users/suggested')
   async suggested(@UserId() userId: string) {
     return { users: await this.feedService.suggested(userId) };
+  }
+
+  /** `users/suggested`'dan sonra tanımlı olmalı; yoksa `suggested` kullanıcı kimliği sanılır. */
+  @Get('users/:userId')
+  async profile(@UserId() viewerId: string, @Param('userId') userId: string) {
+    const [profile, challenges] = await Promise.all([this.feedService.profile(viewerId, userId), this.challenges.ofUser(userId)]);
+    return { profile, challenges };
   }
 
   @Put('follows/:userId')

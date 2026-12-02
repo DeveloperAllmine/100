@@ -306,4 +306,30 @@ describe('100 API (e2e)', () => {
       expect(secret.challenges).toEqual([]);
     });
   });
+
+  describe('profiles', () => {
+    it('needs a token and an existing username', async () => {
+      await request(app.getHttpServer()).get('/users/hamilton').expect(401);
+      await as('lamport').get('/users/nobody').expect(404);
+      // Kullanıcı adı seçmemiş kişinin profili yok.
+      await as('lamport').get('/users/hopper').expect(404);
+    });
+
+    it('shows counts, whether you follow each other, and the challenges the person is in', async () => {
+      const { body } = await as('lamport').get('/users/hamilton').expect(200);
+      expect(body.profile).toEqual({ userId: 'hamilton', name: 'hamilton', followerCount: 2, followingCount: 0, following: true, followsYou: false });
+      expect(body.challenges).toEqual([expect.objectContaining({ title: 'Secret garden', visibility: 'private', memberCount: 2 })]);
+      expect(body.challenges[0]).not.toHaveProperty('progress');
+
+      await as('hamilton').put('/follows/lamport').expect(200);
+      const { body: after } = await as('lamport').get('/users/hamilton').expect(200);
+      expect(after.profile).toMatchObject({ followingCount: 1, following: true, followsYou: true });
+    });
+
+    it('shows your own profile without follow state', async () => {
+      const { body } = await as('knuth').get('/users/knuth').expect(200);
+      expect(body.profile).toMatchObject({ following: false, followsYou: false, followingCount: 1 });
+      expect(body.challenges.map((challenge: { title: string }) => challenge.title)).toEqual(['Secret garden']);
+    });
+  });
 });
