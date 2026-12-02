@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { StorageDisk, type StoredUpload, serveFile, uploadToDisk } from '@nestjs/storage';
 import type { Request, Response } from 'express';
@@ -14,13 +14,32 @@ export class ChallengeController {
     private readonly disk: StorageDisk,
   ) {}
 
-  @Get('challenge')
+  @Get('challenges')
   @UseGuards(AuthGuard)
-  async current(@UserId() userId: string) {
-    return { challenge: await this.challenge.current(userId) };
+  list(@UserId() userId: string) {
+    return this.challenge.list(userId);
   }
 
-  @Post('photos')
+  @Post('challenges')
+  @UseGuards(AuthGuard)
+  async create(@UserId() userId: string, @Body() body: { title?: unknown; description?: unknown; timezone?: unknown } = {}) {
+    return { challenge: await this.challenge.create(userId, body) };
+  }
+
+  @Get('challenges/:id')
+  @UseGuards(AuthGuard)
+  async get(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return { challenge: await this.challenge.get(id, userId) };
+  }
+
+  @Post('challenges/:id/join')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  async join(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string, @Body('timezone') timezone: unknown) {
+    return { challenge: await this.challenge.join(id, userId, timezone) };
+  }
+
+  @Post('challenges/:id/photos')
   @UseGuards(AuthGuard)
   @UseInterceptors(
     FileInterceptor('photo', {
@@ -29,11 +48,12 @@ export class ChallengeController {
       limits: { fileSize: MAX_PHOTO_SIZE, files: 1 },
     }),
   )
-  async upload(@UserId() userId: string, @UploadedFile() file: StoredUpload | undefined, @Body('timezone') timezone: unknown) {
+  async upload(@UserId() userId: string, @Param('id') id: string, @UploadedFile() file: StoredUpload | undefined) {
     if (!file) throw new BadRequestException('photo is required');
     try {
-      if (typeof timezone !== 'string' || !timezone) throw new BadRequestException('timezone is required');
-      return { challenge: await this.challenge.addPhoto(userId, file.key, timezone) };
+      // Dosya bu noktada diske yazılmış oluyor; kimlik burada denetlenir ki hatada dosya silinsin.
+      await new ParseUUIDPipe().transform(id, { type: 'param' });
+      return { challenge: await this.challenge.addPhoto(id, userId, file.key) };
     } catch (error) {
       await this.disk.delete(file.key).catch(() => {});
       throw error;

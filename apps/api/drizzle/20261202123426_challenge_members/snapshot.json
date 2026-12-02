@@ -1,0 +1,544 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6e09a13f-dfef-4490-b483-e17cf42b3663",
+  "prevIds": [
+    "dd4aa06e-d144-434c-92f9-2e3e5161c881"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "challenge_members"
+      ],
+      "writes": [
+        "s|tbl|public.challenge_members",
+        "n|tbl|public.challenge_members",
+        "e|tbl|public.challenge_members",
+        "n|rel|public.challenge_members",
+        "n|type|public.challenge_members",
+        "n|rel|public.challenge_members_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "photos"
+      ],
+      "writes": [
+        "s|fk|public.photos.photos_challengeId_challenges_id_fkey",
+        "n|fk|public.photos.photos_challengeId_challenges_id_fkey",
+        "e|fk|public.photos.photos_challengeId_challenges_id_fkey",
+        "n|con|public.photos.photos_challengeId_challenges_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "e|col|public.photos.challengeId"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "photos"
+      ],
+      "writes": [
+        "s|uq|public.photos.photos_challengeId_day_unique",
+        "n|uq|public.photos.photos_challengeId_day_unique",
+        "e|uq|public.photos.photos_challengeId_day_unique",
+        "n|con|public.photos.photos_challengeId_day_unique",
+        "n|rel|public.photos_challengeId_day_unique"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "e|col|public.photos.challengeId",
+        "e|col|public.photos.day"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.photos.challengeId.day"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "challenges"
+      ],
+      "writes": [
+        "s|uq|public.challenges.challenges_userId_startDate_unique",
+        "n|uq|public.challenges.challenges_userId_startDate_unique",
+        "e|uq|public.challenges.challenges_userId_startDate_unique",
+        "n|con|public.challenges.challenges_userId_startDate_unique",
+        "n|rel|public.challenges_userId_startDate_unique"
+      ],
+      "reads": [
+        "n|tbl|public.challenges",
+        "n|sch|public",
+        "e|col|public.challenges.userId",
+        "e|col|public.challenges.startDate"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.challenges.startDate.userId"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "challenges",
+        "ownerId"
+      ],
+      "writes": [
+        "s|col|public.challenges.ownerId",
+        "n|col|public.challenges.ownerId",
+        "e|col|public.challenges.ownerId"
+      ],
+      "reads": [
+        "n|tbl|public.challenges",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "challenges",
+        "title"
+      ],
+      "writes": [
+        "s|col|public.challenges.title",
+        "n|col|public.challenges.title",
+        "e|col|public.challenges.title"
+      ],
+      "reads": [
+        "n|tbl|public.challenges",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "challenges",
+        "description"
+      ],
+      "writes": [
+        "s|col|public.challenges.description",
+        "n|col|public.challenges.description",
+        "e|col|public.challenges.description"
+      ],
+      "reads": [
+        "n|tbl|public.challenges",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "photos",
+        "userId"
+      ],
+      "writes": [
+        "s|col|public.photos.userId",
+        "n|col|public.photos.userId",
+        "e|col|public.photos.userId"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "challenges",
+        "userId"
+      ],
+      "writes": [
+        "s|col|public.challenges.userId",
+        "n|col|public.challenges.userId",
+        "e|col|public.challenges.userId"
+      ],
+      "reads": [
+        "n|tbl|public.challenges",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "challenges",
+        "startDate"
+      ],
+      "writes": [
+        "s|col|public.challenges.startDate",
+        "n|col|public.challenges.startDate",
+        "e|col|public.challenges.startDate"
+      ],
+      "reads": [
+        "n|tbl|public.challenges",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "challenges",
+        "timezone"
+      ],
+      "writes": [
+        "s|col|public.challenges.timezone",
+        "n|col|public.challenges.timezone",
+        "e|col|public.challenges.timezone"
+      ],
+      "reads": [
+        "n|tbl|public.challenges",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "photos"
+      ],
+      "writes": [
+        "s|uq|public.photos.photos_challengeId_userId_day_unique",
+        "n|uq|public.photos.photos_challengeId_userId_day_unique",
+        "e|uq|public.photos.photos_challengeId_userId_day_unique",
+        "n|con|public.photos.photos_challengeId_userId_day_unique",
+        "n|rel|public.photos_challengeId_userId_day_unique"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "n|col|public.photos.challengeId",
+        "n|col|public.photos.userId",
+        "n|col|public.photos.day"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "challenge_members"
+      ],
+      "writes": [
+        "s|fk|public.challenge_members.challenge_members_challengeId_challenges_id_fkey",
+        "n|fk|public.challenge_members.challenge_members_challengeId_challenges_id_fkey",
+        "e|fk|public.challenge_members.challenge_members_challengeId_challenges_id_fkey",
+        "n|con|public.challenge_members.challenge_members_challengeId_challenges_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.challenge_members",
+        "n|sch|public",
+        "n|tbl|public.challenges",
+        "n|sch|public",
+        "n|col|public.challenge_members.challengeId",
+        "n|col|public.challenges.id",
+        "e|uniqueness|public.challenges.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "photos"
+      ],
+      "writes": [
+        "s|fk|public.photos.photos_member_fkey",
+        "n|fk|public.photos.photos_member_fkey",
+        "e|fk|public.photos.photos_member_fkey",
+        "n|con|public.photos.photos_member_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "n|tbl|public.challenge_members",
+        "n|sch|public",
+        "n|col|public.photos.challengeId",
+        "n|col|public.photos.userId",
+        "n|col|public.challenge_members.challengeId",
+        "n|col|public.challenge_members.userId",
+        "e|uniqueness|public.challenge_members.challengeId.userId"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "challenge_members",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenge_members",
+        "name": "challengeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenge_members",
+        "name": "userId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenge_members",
+        "name": "startDate",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenge_members",
+        "name": "timezone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenge_members",
+        "name": "joinedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenges",
+        "name": "ownerId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenges",
+        "name": "title",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenges",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "photos",
+        "name": "userId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenge_members",
+        "name": "challenge_members_challengeId_challenges_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "challengeId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "challenges",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "photos",
+        "name": "photos_member_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "challengeId",
+          "userId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "challenge_members",
+        "columnsTo": [
+          "challengeId",
+          "userId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenge_members",
+        "name": "challenge_members_pkey",
+        "columns": [
+          "challengeId",
+          "userId"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "photos",
+        "name": "photos_challengeId_userId_day_unique",
+        "nameExplicit": false,
+        "columns": [
+          "challengeId",
+          "userId",
+          "day"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"challenges\",\"userId\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"challenges\",\"startDate\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"challenges\",\"timezone\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"photos\",\"photos_challengeId_challenges_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"challenges\",\"challenges_userId_startDate_unique\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"photos\",\"photos_challengeId_day_unique\"]"
+    }
+  ]
+}

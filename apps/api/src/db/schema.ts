@@ -1,33 +1,48 @@
-import { date, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { date, foreignKey, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
-export const challenges = pgTable(
-  'challenges',
+/** Birinin kurduğu challenge; başkaları katılır. Her üye kendi 1. gününden başlar. */
+export const challenges = pgTable('challenges', {
+  id: uuid().primaryKey().defaultRandom(),
+  /** Kuran kişinin Multi Auth kimliği */
+  ownerId: text().notNull(),
+  title: text().notNull(),
+  description: text().notNull().default(''),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Challenge'a katılan kişi ve onun 100 günü. */
+export const challengeMembers = pgTable(
+  'challenge_members',
   {
-    id: uuid().primaryKey().defaultRandom(),
+    challengeId: uuid()
+      .notNull()
+      .references(() => challenges.id, { onDelete: 'cascade' }),
     /** Multi Auth kullanıcı kimliği */
     userId: text().notNull(),
-    /** Kullanıcının saat dilimine göre 1. gün (YYYY-MM-DD) */
+    /** Üyenin saat dilimine göre 1. günü (YYYY-MM-DD) */
     startDate: date().notNull(),
     /** IANA saat dilimi; "bugün" challenge boyunca buna göre hesaplanır */
     timezone: text().notNull(),
-    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    joinedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique().on(t.userId, t.startDate)],
+  (t) => [primaryKey({ columns: [t.challengeId, t.userId] })],
 );
 
 export const photos = pgTable(
   'photos',
   {
     id: uuid().primaryKey().defaultRandom(),
-    challengeId: uuid()
-      .notNull()
-      .references(() => challenges.id, { onDelete: 'cascade' }),
+    challengeId: uuid().notNull(),
+    userId: text().notNull(),
     day: date().notNull(),
     /** Depolama diskindeki anahtar */
     key: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique().on(t.challengeId, t.day)],
+  (t) => [
+    unique().on(t.challengeId, t.userId, t.day),
+    foreignKey({ name: 'photos_member_fkey', columns: [t.challengeId, t.userId], foreignColumns: [challengeMembers.challengeId, challengeMembers.userId] }).onDelete('cascade'),
+  ],
 );
 
 /** Kim kimi takip ediyor; kullanıcılar Multi Auth kimlikleriyle anılır (ayrı kullanıcı tablosu yok). */
