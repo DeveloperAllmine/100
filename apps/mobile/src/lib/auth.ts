@@ -34,3 +34,6 @@ export function useSessionState() {
 
 export const SessionContext = createContext<User | null>(null);
 export const useUser = () => useContext(SessionContext);
+
+/** Kullanıcı adı seçme ekranı, ad kaydedilince bunu çağırır; kök düzen uygulamayı açar. */
+export const UsernameChosenContext = createContext<() => void>(() => {});

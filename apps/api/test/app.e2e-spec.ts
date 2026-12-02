@@ -58,12 +58,42 @@ describe('100 API (e2e)', () => {
     await request(app.getHttpServer()).post('/photos').set('Authorization', 'Bearer linus').field('timezone', 'Not/AZone').attach('photo', PNG, 'a.png').expect(400);
   });
 
-  describe('follows and feed', () => {
-    const as = (user: string) => ({
-      get: (path: string) => request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${user}`),
-      put: (path: string) => request(app.getHttpServer()).put(path).set('Authorization', `Bearer ${user}`),
-      delete: (path: string) => request(app.getHttpServer()).delete(path).set('Authorization', `Bearer ${user}`),
+  const as = (user: string) => ({
+    get: (path: string) => request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${user}`),
+    put: (path: string) => request(app.getHttpServer()).put(path).set('Authorization', `Bearer ${user}`),
+    delete: (path: string) => request(app.getHttpServer()).delete(path).set('Authorization', `Bearer ${user}`),
+  });
+
+  describe('profile', () => {
+    it('needs a token', async () => {
+      await request(app.getHttpServer()).get('/me').expect(401);
+      await request(app.getHttpServer()).put('/me/profile').send({ username: 'ada' }).expect(401);
     });
+
+    it('has no profile until a username is chosen', async () => {
+      await as('ada').get('/me').expect(200, { profile: null });
+    });
+
+    it('sets the username in lowercase and lets it change', async () => {
+      await as('ada').put('/me/profile').send({ username: ' Ada_L ' }).expect(200, { profile: { userId: 'ada', username: 'ada_l' } });
+      await as('ada').put('/me/profile').send({ username: 'ada' }).expect(200);
+      await as('ada').get('/me').expect(200, { profile: { userId: 'ada', username: 'ada' } });
+    });
+
+    it('refuses invalid usernames', async () => {
+      for (const username of ['ab', 'a'.repeat(21), 'ada lovelace', 'ada!', 42, undefined]) {
+        await as('grace').put('/me/profile').send({ username }).expect(400);
+      }
+    });
+
+    it('refuses a username someone else has, whatever its case', async () => {
+      await as('grace').put('/me/profile').send({ username: 'ADA' }).expect(409);
+      await as('grace').put('/me/profile').send({ username: 'grace' }).expect(200);
+      await as('linus').put('/me/profile').send({ username: 'linus' }).expect(200);
+    });
+  });
+
+  describe('follows and feed', () => {
 
     it('needs a token', async () => {
       await request(app.getHttpServer()).get('/feed').expect(401);
@@ -75,12 +105,12 @@ describe('100 API (e2e)', () => {
       await upload('grace').expect(201);
       const { body: suggested } = await as('linus').get('/users/suggested').expect(200);
       expect(suggested.users.map((user: { userId: string }) => user.userId).sort()).toEqual(['ada', 'grace']);
-      expect(suggested.users[0].name).toMatch(/^user_[0-9a-f]{8}$/);
+      expect(suggested.users.find((user: { userId: string }) => user.userId === 'ada').name).toBe('ada');
 
       const { body } = await as('linus').get('/feed').expect(200);
       // Yeni olan önce: grace, ada'dan sonra yükledi.
       expect(body.posts.map((post: { userId: string }) => post.userId)).toEqual(['grace', 'ada']);
-      expect(body.posts[0]).toMatchObject({ dayNumber: 1, following: false, name: expect.stringMatching(/^user_/) });
+      expect(body.posts[0]).toMatchObject({ dayNumber: 1, following: false, name: 'grace' });
       expect(body.next).toBeNull();
       await request(app.getHttpServer()).get(new URL(body.posts[0].url).pathname).expect(200);
     });
@@ -109,6 +139,11 @@ describe('100 API (e2e)', () => {
     it('refuses to follow yourself or someone who does not exist', async () => {
       await as('ada').put('/follows/ada').expect(400);
       await as('ada').put('/follows/nobody').expect(404);
+      // Challenge'ı olsa da kullanıcı adı seçmemiş kişi takip edilemez ve akışta görünmez.
+      await upload('hopper').expect(201);
+      await as('ada').put('/follows/hopper').expect(404);
+      const { body } = await as('ada').get('/feed').expect(200);
+      expect(body.posts.map((post: { userId: string }) => post.userId)).not.toContain('hopper');
     });
 
     it('pages with before', async () => {

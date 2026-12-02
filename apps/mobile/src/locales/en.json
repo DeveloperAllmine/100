@@ -63,5 +63,13 @@
     "follow": "Follow",
     "unfollow": "Unfollow",
     "photoLabel": "Photo by {name}, day {day}"
+  },
+  "username": {
+    "title": "Choose a username",
+    "subtitle": "This is how people find and follow you.",
+    "placeholder": "username",
+    "rules": "3–20 characters: letters, numbers, _ and .",
+    "taken": "That username is taken.",
+    "save": "Continue"
   }
 }
