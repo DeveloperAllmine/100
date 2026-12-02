@@ -2,9 +2,13 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { StorageDisk } from '@nestjs/storage';
 import { and, desc, eq, inArray, isNotNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { daysBetween } from '../challenge/challenge.js';
 import type { Database } from '../db/db.js';
 import { challengeMembers, challenges, follows, photos, profiles } from '../db/schema.js';
+
+/** Akışı isteyen kişinin üyeliği */
+const viewer = alias(challengeMembers, 'viewer');
 
 const PAGE_SIZE = 20;
 /** Akışa ve öneri listesine katılan, takip edilmeyen kişi sayısı */
@@ -38,7 +42,7 @@ export class FeedService {
       .select({ userId: challengeMembers.userId, name: profiles.username })
       .from(challengeMembers)
       .innerJoin(profiles, eq(profiles.userId, challengeMembers.userId))
-      .where(and(ne(challengeMembers.userId, userId), notInArray(challengeMembers.userId, followees)))
+      .where(and(ne(challengeMembers.userId, userId), eq(challengeMembers.status, 'active'), notInArray(challengeMembers.userId, followees)))
       .groupBy(challengeMembers.userId, profiles.username)
       .orderBy(sql`md5(${challengeMembers.userId} || ${userId}::text || current_date::text)`)
       .limit(SUGGESTED);
@@ -69,7 +73,15 @@ export class FeedService {
       .innerJoin(challenges, eq(challenges.id, photos.challengeId))
       .innerJoin(profiles, eq(profiles.userId, photos.userId))
       .leftJoin(follows, and(eq(follows.followerId, userId), eq(follows.followeeId, photos.userId)))
-      .where(and(or(isNotNull(follows.followerId), inArray(photos.userId, suggested)), before ? lt(photos.createdAt, before) : undefined))
+      .leftJoin(viewer, and(eq(viewer.challengeId, photos.challengeId), eq(viewer.userId, userId), eq(viewer.status, 'active')))
+      .where(
+        and(
+          or(isNotNull(follows.followerId), inArray(photos.userId, suggested)),
+          // Private challenge'ların fotoğraflarını yalnızca üyeleri görür.
+          or(eq(challenges.visibility, 'public'), isNotNull(viewer.userId)),
+          before ? lt(photos.createdAt, before) : undefined,
+        ),
+      )
       .orderBy(desc(photos.createdAt))
       .limit(PAGE_SIZE);
     return {

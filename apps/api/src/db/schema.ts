@@ -7,6 +7,8 @@ export const challenges = pgTable('challenges', {
   ownerId: text().notNull(),
   title: text().notNull(),
   description: text().notNull().default(''),
+  /** private: katılmak için kuranın onayı gerekir; fotoğrafları yalnızca üyeler görür. */
+  visibility: text({ enum: ['public', 'private'] }).notNull().default('public'),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -23,6 +25,8 @@ export const challengeMembers = pgTable(
     startDate: date().notNull(),
     /** IANA saat dilimi; "bugün" challenge boyunca buna göre hesaplanır */
     timezone: text().notNull(),
+    /** pending: private challenge'a katılma isteği, kuranın onayını bekliyor. 1. gün onaylandığı gündür. */
+    status: text({ enum: ['active', 'pending'] }).notNull().default('active'),
     joinedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.challengeId, t.userId] })],

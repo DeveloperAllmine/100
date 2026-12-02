@@ -12,7 +12,8 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { getChallenge, joinChallenge, uploadPhoto, type Challenge } from '@/lib/api';
+import { answerRequest, getChallenge, getRequests, joinChallenge, uploadPhoto, type Challenge, type JoinRequest } from '@/lib/api';
+import { useUser } from '@/lib/auth';
 
 const CELL = 64;
 
@@ -26,6 +27,10 @@ export default function ChallengeScreen() {
   const [challenge, setChallenge] = useState<Challenge | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const user = useUser();
+  /** Kurucuya gösterilen, onay bekleyen katılma istekleri */
+  const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const ownsPrivate = challenge !== undefined && challenge.visibility === 'private' && challenge.ownerId === user?.id;
   /** Tam ekran gösterilen fotoğrafın adresi */
   const [viewing, setViewing] = useState<string | null>(null);
   /** Seri uyarısının en son gösterildiği gün: aynı gün ikinci kez sorulmasın */
@@ -46,6 +51,21 @@ export default function ChallengeScreen() {
   const retry = () => {
     setFailed(false);
     getChallenge(id).then(setChallenge, () => setFailed(true));
+  };
+
+  useEffect(() => {
+    if (ownsPrivate) getRequests(id).then(setRequests, (error) => console.warn('Requests failed', error));
+  }, [id, ownsPrivate]);
+
+  const answer = async (request: JoinRequest, approve: boolean) => {
+    try {
+      await answerRequest(id, request.userId, approve);
+      setRequests((current) => current.filter((item) => item.userId !== request.userId));
+      if (approve) setChallenge(await getChallenge(id));
+    } catch (error) {
+      console.warn('Answering request failed', error);
+      Alert.alert(t('common.error'));
+    }
   };
 
   const join = async () => {
@@ -136,6 +156,7 @@ export default function ChallengeScreen() {
       <ThemedText type="subtitle">{challenge.title}</ThemedText>
       {challenge.description ? <ThemedText>{challenge.description}</ThemedText> : null}
       <ThemedText type="small" themeColor="textSecondary">
+        {challenge.visibility === 'private' ? '🔒 ' : ''}
         {t(
           'challenge.meta',
           { owner: challenge.ownerName ?? '', count: challenge.memberCount },
@@ -152,8 +173,25 @@ export default function ChallengeScreen() {
           <ScrollView contentContainerStyle={styles.content}>
             {back}
             {about}
-            <ThemedText themeColor="textSecondary">{t('challenge.joinHint', {}, 'Your day 1 starts the day you join.')}</ThemedText>
-            <Button title={t('challenge.join', {}, 'Join')} onPress={() => void join()} loading={busy} />
+            <ThemedText themeColor="textSecondary">
+              {challenge.requested
+                ? t('challenge.requestedHint', {}, 'Request sent. Your day 1 starts when the owner approves it.')
+                : challenge.visibility === 'private'
+                  ? t('challenge.privateHint', {}, 'The owner approves who joins. Your day 1 starts when you are in.')
+                  : t('challenge.joinHint', {}, 'Your day 1 starts the day you join.')}
+            </ThemedText>
+            <Button
+              title={
+                challenge.requested
+                  ? t('challenge.requested', {}, 'Requested')
+                  : challenge.visibility === 'private'
+                    ? t('challenge.request', {}, 'Request to join')
+                    : t('challenge.join', {}, 'Join')
+              }
+              onPress={() => void join()}
+              loading={busy}
+              disabled={challenge.requested}
+            />
           </ScrollView>
         </SafeAreaView>
       </ThemedView>
@@ -177,7 +215,8 @@ export default function ChallengeScreen() {
     </Modal>
   );
 
-  if (progress.completed === 0 && !progress.finished) {
+  // Bekleyen istek varsa sahibi onları görebilsin diye başlangıç ekranı atlanır.
+  if (progress.completed === 0 && !progress.finished && !requests.length) {
     return (
       <>
         <StartScreen uploading={busy} onPick={(source) => void upload(source)} onBack={() => router.back()} />
@@ -239,6 +278,23 @@ export default function ChallengeScreen() {
 
           {progress.finished ? null : <Button title={t(progress.uploadedToday ? 'home.replace' : 'home.upload')} onPress={chooseSource} loading={busy} />}
 
+          {requests.length ? (
+            <View style={styles.about}>
+              <ThemedText type="smallBold">{t('challenge.requests', { count: requests.length }, `Join requests (${requests.length})`)}</ThemedText>
+              {requests.map((request) => (
+                <View key={request.userId} style={styles.request}>
+                  <ThemedText style={styles.fill}>{request.name ?? request.userId}</ThemedText>
+                  <Pressable accessibilityRole="button" onPress={() => void answer(request, false)} style={styles.decline}>
+                    <ThemedText type="link" themeColor="textSecondary">
+                      {t('challenge.decline', {}, 'Decline')}
+                    </ThemedText>
+                  </Pressable>
+                  <Button title={t('challenge.approve', {}, 'Approve')} onPress={() => void answer(request, true)} />
+                </View>
+              ))}
+            </View>
+          ) : null}
+
           <View style={styles.about}>{about}</View>
         </ScrollView>
       </SafeAreaView>
@@ -263,6 +319,8 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.three, gap: Spacing.four, flexGrow: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   about: { gap: Spacing.two },
+  request: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  decline: { padding: Spacing.two },
   back: { alignSelf: 'flex-start', paddingVertical: Spacing.two },
   onAccent: { color: '#ffffff', textAlign: 'center' },
   cell: { width: CELL, height: CELL, padding: Spacing.half },
