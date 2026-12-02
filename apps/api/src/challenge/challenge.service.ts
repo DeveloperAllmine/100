@@ -1,10 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { StorageDisk } from '@nestjs/storage';
-import { and, asc, count, desc, eq, inArray, notInArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, notInArray } from 'drizzle-orm';
 import type { Database } from '../db/db.js';
 import { challengeMembers, challenges, photos, profiles } from '../db/schema.js';
-import { localDate, summarize } from './challenge.js';
+import { likePattern, localDate, summarize } from './challenge.js';
 
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 500;
@@ -104,6 +104,14 @@ export class ChallengeService {
       })),
       discover: discover.map((card) => ({ ...card, requested: requested.has(card.id) })),
     };
+  }
+
+  /** Başlığında `query` geçen public challenge'lar, yeni olan önce. */
+  search(query: string) {
+    return this.cards()
+      .where(and(eq(challenges.visibility, 'public'), ilike(challenges.title, likePattern(query))))
+      .orderBy(desc(challenges.createdAt))
+      .limit(DISCOVER);
   }
 
   private async card(challengeId: string) {

@@ -108,6 +108,9 @@ export default function HomeScreen() {
           <Link href="/feed" style={styles.link}>
             <ThemedText type="link">{t('feed.open', {}, 'Feed')}</ThemedText>
           </Link>
+          <Link href="/search" style={styles.link}>
+            <ThemedText type="link">{t('search.open', {}, 'Search')}</ThemedText>
+          </Link>
           <Pressable accessibilityRole="button" onPress={() => void auth.logout()} style={styles.link}>
             <ThemedText type="link" themeColor="textSecondary">
               {t('home.signOut')}

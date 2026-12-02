@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { StorageDisk } from '@nestjs/storage';
-import { and, desc, eq, inArray, isNotNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNotNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { daysBetween } from '../challenge/challenge.js';
+import { daysBetween, likePattern } from '../challenge/challenge.js';
 import type { Database } from '../db/db.js';
 import { challengeMembers, challenges, follows, photos, profiles } from '../db/schema.js';
 
@@ -30,6 +30,18 @@ export class FeedService {
 
   async unfollow(userId: string, followeeId: string) {
     await this.db.delete(follows).where(and(eq(follows.followerId, userId), eq(follows.followeeId, followeeId)));
+  }
+
+  /** Kullanıcı adında `query` geçen kişiler; adı `query` ile başlayanlar önce. */
+  async search(userId: string, query: string) {
+    const rows = await this.db
+      .select({ userId: profiles.userId, name: profiles.username, followerId: follows.followerId })
+      .from(profiles)
+      .leftJoin(follows, and(eq(follows.followerId, userId), eq(follows.followeeId, profiles.userId)))
+      .where(and(ne(profiles.userId, userId), ilike(profiles.username, likePattern(query))))
+      .orderBy(sql`${profiles.username} not ilike ${likePattern(query, 'prefix')}`, asc(profiles.username))
+      .limit(SUGGESTED);
+    return rows.map(({ followerId, ...user }) => ({ ...user, following: followerId !== null }));
   }
 
   /**

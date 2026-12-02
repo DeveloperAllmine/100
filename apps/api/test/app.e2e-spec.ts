@@ -272,4 +272,38 @@ describe('100 API (e2e)', () => {
       expect(member.body.posts).toContainEqual(expect.objectContaining({ userId: 'hamilton', challengeId: id }));
     });
   });
+
+  describe('search', () => {
+    it('needs a token and a query', async () => {
+      await request(app.getHttpServer()).get('/search?q=ada').expect(401);
+      await as('linus').get('/search').expect(200, { users: [], challenges: [] });
+      await as('linus').get('/search?q=%20%20').expect(200, { users: [], challenges: [] });
+    });
+
+    it('finds people by username, those starting with the query first, never yourself', async () => {
+      const { body } = await as('linus').get('/search?q=A').expect(200);
+      expect(body.users.map((user: { name: string }) => user.name)).toEqual(['ada', 'grace', 'hamilton', 'lamport']);
+      const { body: self } = await as('linus').get('/search?q=linus').expect(200);
+      expect(self.users).toEqual([]);
+    });
+
+    it('says whether you follow them', async () => {
+      const { body } = await as('lamport').get('/search?q=ham').expect(200);
+      expect(body.users).toEqual([{ userId: 'hamilton', name: 'hamilton', following: true }]);
+    });
+
+    it('takes % and _ literally', async () => {
+      for (const q of ['_', '%']) {
+        const { body } = await as('linus').get('/search').query({ q }).expect(200);
+        expect(body).toEqual({ users: [], challenges: [] });
+      }
+    });
+
+    it('finds public challenges by title, not private ones', async () => {
+      const { body } = await as('linus').get('/search?q=WALK').expect(200);
+      expect(body.challenges).toEqual([expect.objectContaining({ title: 'Morning walks', ownerName: 'ada', visibility: 'public' })]);
+      const { body: secret } = await as('linus').get('/search?q=secret').expect(200);
+      expect(secret.challenges).toEqual([]);
+    });
+  });
 });
