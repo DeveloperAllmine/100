@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { StorageDisk, type StoredUpload, serveFile, uploadToDisk } from '@nestjs/storage';
 import type { Request, Response } from 'express';
@@ -22,7 +22,7 @@ export class ChallengeController {
 
   @Post('challenges')
   @UseGuards(AuthGuard)
-  async create(@UserId() userId: string, @Body() body: { title?: unknown; description?: unknown; timezone?: unknown } = {}) {
+  async create(@UserId() userId: string, @Body() body: { title?: unknown; description?: unknown; visibility?: unknown; timezone?: unknown } = {}) {
     return { challenge: await this.challenge.create(userId, body) };
   }
 
@@ -37,6 +37,26 @@ export class ChallengeController {
   @UseGuards(AuthGuard)
   async join(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string, @Body('timezone') timezone: unknown) {
     return { challenge: await this.challenge.join(id, userId, timezone) };
+  }
+
+  @Get('challenges/:id/requests')
+  @UseGuards(AuthGuard)
+  async requests(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return { requests: await this.challenge.requests(id, userId) };
+  }
+
+  @Put('challenges/:id/requests/:userId')
+  @UseGuards(AuthGuard)
+  async approve(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string, @Param('userId') memberId: string) {
+    await this.challenge.approve(id, userId, memberId);
+    return { approved: true };
+  }
+
+  @Delete('challenges/:id/requests/:userId')
+  @UseGuards(AuthGuard)
+  async decline(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string, @Param('userId') memberId: string) {
+    await this.challenge.decline(id, userId, memberId);
+    return { declined: true };
   }
 
   @Post('challenges/:id/photos')

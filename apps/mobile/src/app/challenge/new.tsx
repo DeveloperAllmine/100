@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -20,6 +20,7 @@ export default function NewChallengeScreen() {
   const theme = useTheme();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [isPrivate, setPrivate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,7 +28,7 @@ export default function NewChallengeScreen() {
     setBusy(true);
     setError(null);
     try {
-      const challenge = await createChallenge(title.trim(), description.trim());
+      const challenge = await createChallenge(title.trim(), description.trim(), isPrivate ? 'private' : 'public');
       router.replace({ pathname: '/challenge/[id]', params: { id: challenge.id } });
     } catch {
       setError(t('common.error'));
@@ -41,7 +42,12 @@ export default function NewChallengeScreen() {
   return (
     <ThemedView style={styles.fill}>
       <SafeAreaView style={styles.fill}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.content}>
+        {/* Klavye açıkken "Create" düğmesine kaydırılarak ulaşılır; iOS klavye boşluğunu kendisi ekler. */}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets>
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
             <ThemedText type="link">{t('common.cancel')}</ThemedText>
           </Pressable>
@@ -69,13 +75,22 @@ export default function NewChallengeScreen() {
             multiline
             style={[inputStyle, styles.multiline]}
           />
+          <View style={styles.toggle}>
+            <View style={styles.fill}>
+              <ThemedText type="smallBold">{t('challenge.new.private', {}, 'Private')}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('challenge.new.privateHint', {}, 'People need your approval to join. Only members see the photos.')}
+              </ThemedText>
+            </View>
+            <Switch value={isPrivate} onValueChange={setPrivate} accessibilityLabel={t('challenge.new.private', {}, 'Private')} />
+          </View>
           <Button title={t('challenge.new.create', {}, 'Create')} onPress={() => void create()} loading={busy} disabled={!title.trim()} />
           {error ? (
             <ThemedText type="small" accessibilityRole="alert" style={styles.error}>
               {error}
             </ThemedText>
           ) : null}
-        </KeyboardAvoidingView>
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -83,9 +98,10 @@ export default function NewChallengeScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { flex: 1, padding: Spacing.four, gap: Spacing.three },
+  content: { flexGrow: 1, padding: Spacing.four, gap: Spacing.three },
   back: { alignSelf: 'flex-start', paddingVertical: Spacing.two },
   input: { minHeight: 52, borderRadius: 16, paddingHorizontal: Spacing.three, fontSize: 16 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   multiline: { minHeight: 104, paddingTop: Spacing.three, textAlignVertical: 'top' },
   error: { color: '#D93025' },
 });

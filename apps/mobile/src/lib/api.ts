@@ -22,11 +22,13 @@ export type ChallengeCard = {
   ownerId: string;
   /** Kuran kişi kullanıcı adı seçmediyse null */
   ownerName: string | null;
+  /** private: katılmak için kuranın onayı gerekir */
+  visibility: 'public' | 'private';
   memberCount: number;
 };
 
 /** `progress` null ise kişi bu challenge'a katılmamış. */
-export type Challenge = ChallengeCard & { progress: Progress | null };
+export type Challenge = ChallengeCard & { progress: Progress | null; /** katılma isteği onay bekliyor */ requested: boolean };
 
 async function json<T>(response: Response) {
   if (!response.ok) throw new Error(`API ${response.status}`);
@@ -39,15 +41,26 @@ const send = (path: string, body: object) => auth.fetch(path, { method: 'POST', 
 
 /** Katıldığın challenge'lar ve katılabileceğin yeniler */
 export const listChallenges = async () =>
-  json<{ mine: (ChallengeCard & { progress: Progress })[]; discover: ChallengeCard[] }>(await auth.fetch('/challenges'));
+  json<{ mine: (ChallengeCard & { progress: Progress })[]; discover: (ChallengeCard & { requested: boolean })[] }>(await auth.fetch('/challenges'));
 
 export const getChallenge = async (id: string) => (await json<{ challenge: Challenge }>(await auth.fetch(`/challenges/${encodeURIComponent(id)}`))).challenge;
 
-export const createChallenge = async (title: string, description: string) =>
-  (await json<{ challenge: Challenge }>(await send('/challenges', { title, description, timezone: timezone() }))).challenge;
+export const createChallenge = async (title: string, description: string, visibility: ChallengeCard['visibility']) =>
+  (await json<{ challenge: Challenge }>(await send('/challenges', { title, description, visibility, timezone: timezone() }))).challenge;
 
 export const joinChallenge = async (id: string) =>
   (await json<{ challenge: Challenge }>(await send(`/challenges/${encodeURIComponent(id)}/join`, { timezone: timezone() }))).challenge;
+
+export type JoinRequest = { userId: string; name: string | null; requestedAt: string };
+
+/** Private challenge'a katılma istekleri; yalnızca kuran kişi okuyabilir. */
+export const getRequests = async (id: string) =>
+  (await json<{ requests: JoinRequest[] }>(await auth.fetch(`/challenges/${encodeURIComponent(id)}/requests`))).requests;
+
+export async function answerRequest(id: string, userId: string, approve: boolean) {
+  const response = await auth.fetch(`/challenges/${encodeURIComponent(id)}/requests/${encodeURIComponent(userId)}`, { method: approve ? 'PUT' : 'DELETE' });
+  if (!response.ok) throw new Error(`API ${response.status}`);
+}
 
 export async function uploadPhoto(id: string, uri: string) {
   const form = new FormData();

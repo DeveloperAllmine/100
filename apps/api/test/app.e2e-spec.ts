@@ -210,4 +210,66 @@ describe('100 API (e2e)', () => {
       await as('linus').get('/feed').query({ before: 'yesterday-ish' }).expect(400);
     });
   });
+
+  describe('private challenges', () => {
+    let id: string;
+
+    it('refuses an unknown visibility', async () => {
+      await as('hamilton').post('/challenges').send({ title: 'Secret', visibility: 'hidden', timezone: 'UTC' }).expect(400);
+    });
+
+    it('shows a private challenge to others without its photos, and joining asks the owner', async () => {
+      const { body } = await as('hamilton').post('/challenges').send({ title: 'Secret garden', visibility: 'private', timezone: 'UTC' }).expect(201);
+      id = body.challenge.id;
+      expect(body.challenge).toMatchObject({ visibility: 'private', memberCount: 1, requested: false, progress: { dayNumber: 1 } });
+      await uploadTo('hamilton', id).expect(201);
+
+      const { body: list } = await as('knuth').get('/challenges').expect(200);
+      expect(list.discover).toContainEqual(expect.objectContaining({ id, visibility: 'private', requested: false }));
+
+      const { body: joined } = await as('knuth').post(`/challenges/${id}/join`).send({ timezone: 'UTC' }).expect(200);
+      expect(joined.challenge).toMatchObject({ memberCount: 1, requested: true, progress: null });
+      await uploadTo('knuth', id).expect(404);
+      const { body: after } = await as('knuth').get('/challenges').expect(200);
+      expect(after.mine).toEqual([]);
+      expect(after.discover).toContainEqual(expect.objectContaining({ id, requested: true }));
+    });
+
+    it('lets only the owner see and answer requests', async () => {
+      await as('knuth').get(`/challenges/${id}/requests`).expect(403);
+      await as('knuth').put(`/challenges/${id}/requests/knuth`).expect(403);
+      const { body } = await as('hamilton').get(`/challenges/${id}/requests`).expect(200);
+      expect(body.requests).toEqual([expect.objectContaining({ userId: 'knuth' })]);
+      await as('hamilton').put(`/challenges/${id}/requests/nobody`).expect(404);
+      await as('hamilton').delete(`/challenges/${id}/requests/hamilton`).expect(404);
+    });
+
+    it('declines a request, and the person can ask again', async () => {
+      await as('hamilton').delete(`/challenges/${id}/requests/knuth`).expect(200);
+      const { body } = await as('knuth').get(`/challenges/${id}`).expect(200);
+      expect(body.challenge).toMatchObject({ requested: false, progress: null });
+      await as('knuth').post(`/challenges/${id}/join`).send({ timezone: 'UTC' }).expect(200);
+    });
+
+    it('approves a request, starting day 1 then', async () => {
+      await as('hamilton').put(`/challenges/${id}/requests/knuth`).expect(200);
+      const { body } = await as('knuth').get(`/challenges/${id}`).expect(200);
+      expect(body.challenge).toMatchObject({ memberCount: 2, requested: false, progress: { dayNumber: 1, completed: 0 } });
+      await uploadTo('knuth', id).expect(201);
+      const { body: requests } = await as('hamilton').get(`/challenges/${id}/requests`).expect(200);
+      expect(requests.requests).toEqual([]);
+    });
+
+    it('shows private photos in the feed only to members', async () => {
+      for (const [user, name] of [['hamilton', 'hamilton'], ['knuth', 'knuth'], ['lamport', 'lamport']]) {
+        await as(user).put('/me/profile').send({ username: name }).expect(200);
+      }
+      await as('lamport').put('/follows/hamilton').expect(200);
+      await as('knuth').put('/follows/hamilton').expect(200);
+      const outsider = await as('lamport').get('/feed').expect(200);
+      expect(outsider.body.posts.map((post: { challengeId: string }) => post.challengeId)).not.toContain(id);
+      const member = await as('knuth').get('/feed').expect(200);
+      expect(member.body.posts).toContainEqual(expect.objectContaining({ userId: 'hamilton', challengeId: id }));
+    });
+  });
 });

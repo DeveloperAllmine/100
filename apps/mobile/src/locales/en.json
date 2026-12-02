@@ -86,7 +86,16 @@
       "subtitle": "One photo a day, for 100 days. Others can join and start from their own day 1.",
       "name": "Name",
       "description": "What is it about? (optional)",
-      "create": "Create"
-    }
+      "create": "Create",
+      "private": "Private",
+      "privateHint": "People need your approval to join. Only members see the photos."
+    },
+    "privateHint": "The owner approves who joins. Your day 1 starts when you are in.",
+    "requestedHint": "Request sent. Your day 1 starts when the owner approves it.",
+    "request": "Request to join",
+    "requested": "Requested",
+    "requests": "Join requests ({count})",
+    "approve": "Approve",
+    "decline": "Decline"
   }
 }

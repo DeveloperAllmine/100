@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "08ae8981-2df0-48d9-8245-09cc5cd51bbf",
+  "prevIds": [
+    "6e09a13f-dfef-4490-b483-e17cf42b3663"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "challenge_members",
+        "status"
+      ],
+      "writes": [
+        "s|col|public.challenge_members.status",
+        "n|col|public.challenge_members.status",
+        "e|col|public.challenge_members.status"
+      ],
+      "reads": [
+        "n|tbl|public.challenge_members",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "challenges",
+        "visibility"
+      ],
+      "writes": [
+        "s|col|public.challenges.visibility",
+        "n|col|public.challenges.visibility",
+        "e|col|public.challenges.visibility"
+      ],
+      "reads": [
+        "n|tbl|public.challenges",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenge_members",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "challenges",
+        "name": "visibility",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'public'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

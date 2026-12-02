@@ -87,6 +87,7 @@ export default function HomeScreen() {
                   <View style={styles.fill}>
                     <ThemedText type="smallBold">{challenge.title}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">
+                      {challenge.visibility === 'private' ? '🔒 ' : ''}
                       {t(
                         'challenge.meta',
                         { owner: challenge.ownerName ?? '', count: challenge.memberCount },
@@ -94,6 +95,11 @@ export default function HomeScreen() {
                       )}
                     </ThemedText>
                   </View>
+                  {challenge.requested ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t('challenge.requested', {}, 'Requested')}
+                    </ThemedText>
+                  ) : null}
                 </Pressable>
               ))}
             </>

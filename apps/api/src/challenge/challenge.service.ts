@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { StorageDisk } from '@nestjs/storage';
 import { and, asc, count, desc, eq, inArray, notInArray } from 'drizzle-orm';
@@ -38,11 +38,12 @@ export class ChallengeService {
         description: challenges.description,
         ownerId: challenges.ownerId,
         ownerName: profiles.username,
+        visibility: challenges.visibility,
         memberCount: count(challengeMembers.userId),
       })
       .from(challenges)
       .leftJoin(profiles, eq(profiles.userId, challenges.ownerId))
-      .leftJoin(challengeMembers, eq(challengeMembers.challengeId, challenges.id))
+      .leftJoin(challengeMembers, and(eq(challengeMembers.challengeId, challenges.id), eq(challengeMembers.status, 'active')))
       .groupBy(challenges.id, profiles.username)
       .$dynamic();
   }
@@ -78,10 +79,15 @@ export class ChallengeService {
       .orderBy(asc(photos.day));
   }
 
-  /** Kişinin katıldığı challenge'lar (ilerlemesiyle) ve katılabileceği yeni challenge'lar. */
+  /** Kişinin katıldığı challenge'lar (ilerlemesiyle) ve katılabileceği yeni challenge'lar; private olanların yalnızca bilgileri görünür. */
   async list(userId: string) {
-    const memberships = await this.db.select().from(challengeMembers).where(eq(challengeMembers.userId, userId)).orderBy(desc(challengeMembers.joinedAt));
-    const joined = this.db.select({ id: challengeMembers.challengeId }).from(challengeMembers).where(eq(challengeMembers.userId, userId));
+    const all = await this.db.select().from(challengeMembers).where(eq(challengeMembers.userId, userId)).orderBy(desc(challengeMembers.joinedAt));
+    const memberships = all.filter((member) => member.status === 'active');
+    const requested = new Set(all.filter((member) => member.status === 'pending').map((member) => member.challengeId));
+    const joined = this.db
+      .select({ id: challengeMembers.challengeId })
+      .from(challengeMembers)
+      .where(and(eq(challengeMembers.userId, userId), eq(challengeMembers.status, 'active')));
     const [cards, discover, days] = await Promise.all([
       memberships.length ? this.cards().where(inArray(challenges.id, joined)) : [],
       this.cards().where(notInArray(challenges.id, joined)).orderBy(desc(challenges.createdAt)).limit(DISCOVER),
@@ -96,48 +102,99 @@ export class ChallengeService {
           days.filter((row) => row.challengeId === member.challengeId),
         ),
       })),
-      discover,
+      discover: discover.map((card) => ({ ...card, requested: requested.has(card.id) })),
     };
   }
 
-  /** Challenge ve isteyen kişi üyeyse onun ilerlemesi. */
-  async get(challengeId: string, userId: string) {
+  private async card(challengeId: string) {
     const [card] = await this.cards().where(eq(challenges.id, challengeId));
     if (!card) throw new NotFoundException();
+    return card;
+  }
+
+  /** Challenge; isteyen kişi üyeyse onun ilerlemesi, katılma isteği bekliyorsa `requested`. */
+  async get(challengeId: string, userId: string) {
+    const card = await this.card(challengeId);
     const member = await this.member(challengeId, userId);
-    return { ...card, progress: member ? this.progress(member, await this.memberPhotos(challengeId, userId)) : null };
+    const active = member?.status === 'active';
+    return {
+      ...card,
+      requested: member?.status === 'pending',
+      progress: active ? this.progress(member, await this.memberPhotos(challengeId, userId)) : null,
+    };
   }
 
   /** Challenge'ı kurar; kuran kişi bugünden başlayarak ilk üyesi olur. */
-  async create(userId: string, input: { title?: unknown; description?: unknown; timezone?: unknown }) {
+  async create(userId: string, input: { title?: unknown; description?: unknown; visibility?: unknown; timezone?: unknown }) {
     const title = typeof input.title === 'string' ? input.title.trim() : '';
     const description = typeof input.description === 'string' ? input.description.trim() : '';
     if (!title || title.length > TITLE_MAX) throw new BadRequestException(`title must be 1-${TITLE_MAX} characters`);
     if (description.length > DESCRIPTION_MAX) throw new BadRequestException(`description must be at most ${DESCRIPTION_MAX} characters`);
+    const visibility = input.visibility ?? 'public';
+    if (visibility !== 'public' && visibility !== 'private') throw new BadRequestException('visibility must be public or private');
     if (typeof input.timezone !== 'string') throw new BadRequestException('timezone is required');
     const startDate = today(input.timezone);
     const id = await this.db.transaction(async (tx) => {
-      const [challenge] = await tx.insert(challenges).values({ ownerId: userId, title, description }).returning({ id: challenges.id });
+      const [challenge] = await tx.insert(challenges).values({ ownerId: userId, title, description, visibility }).returning({ id: challenges.id });
       await tx.insert(challengeMembers).values({ challengeId: challenge.id, userId, startDate, timezone: input.timezone as string });
       return challenge.id;
     });
     return this.get(id, userId);
   }
 
-  /** Katılan kişinin 1. günü katıldığı gündür. Zaten üyeyse bir şey değişmez. */
+  /**
+   * Katılan kişinin 1. günü katıldığı gündür. Private challenge'da istek olarak kaydedilir; 1. gün onaylandığı gündür.
+   * Zaten üyeyse ya da istek bekliyorsa bir şey değişmez.
+   */
   async join(challengeId: string, userId: string, timezone: unknown) {
     if (typeof timezone !== 'string') throw new BadRequestException('timezone is required');
     const startDate = today(timezone);
-    const [exists] = await this.db.select({ id: challenges.id }).from(challenges).where(eq(challenges.id, challengeId));
-    if (!exists) throw new NotFoundException();
-    await this.db.insert(challengeMembers).values({ challengeId, userId, startDate, timezone }).onConflictDoNothing();
+    const card = await this.card(challengeId);
+    const status = card.visibility === 'private' && card.ownerId !== userId ? 'pending' : 'active';
+    await this.db.insert(challengeMembers).values({ challengeId, userId, startDate, timezone, status }).onConflictDoNothing();
     return this.get(challengeId, userId);
+  }
+
+  private async owned(challengeId: string, userId: string) {
+    const card = await this.card(challengeId);
+    if (card.ownerId !== userId) throw new ForbiddenException();
+  }
+
+  /** Bekleyen katılma istekleri; yalnızca kuran kişi görür. */
+  async requests(challengeId: string, userId: string) {
+    await this.owned(challengeId, userId);
+    return this.db
+      .select({ userId: challengeMembers.userId, name: profiles.username, requestedAt: challengeMembers.joinedAt })
+      .from(challengeMembers)
+      .leftJoin(profiles, eq(profiles.userId, challengeMembers.userId))
+      .where(and(eq(challengeMembers.challengeId, challengeId), eq(challengeMembers.status, 'pending')))
+      .orderBy(asc(challengeMembers.joinedAt));
+  }
+
+  /** İsteği onaylar; kişinin 1. günü, kendi saat diliminde onaylandığı gündür. */
+  async approve(challengeId: string, userId: string, memberId: string) {
+    await this.owned(challengeId, userId);
+    const member = await this.member(challengeId, memberId);
+    if (member?.status !== 'pending') throw new NotFoundException();
+    await this.db
+      .update(challengeMembers)
+      .set({ status: 'active', startDate: localDate(new Date(), member.timezone) })
+      .where(and(eq(challengeMembers.challengeId, challengeId), eq(challengeMembers.userId, memberId), eq(challengeMembers.status, 'pending')));
+  }
+
+  async decline(challengeId: string, userId: string, memberId: string) {
+    await this.owned(challengeId, userId);
+    const deleted = await this.db
+      .delete(challengeMembers)
+      .where(and(eq(challengeMembers.challengeId, challengeId), eq(challengeMembers.userId, memberId), eq(challengeMembers.status, 'pending')))
+      .returning({ userId: challengeMembers.userId });
+    if (!deleted.length) throw new NotFoundException();
   }
 
   /** Yüklenen dosyayı üyenin bugünkü fotoğrafı yapar; aynı gün ikinci yükleme öncekinin yerine geçer. */
   async addPhoto(challengeId: string, userId: string, key: string) {
     const member = await this.member(challengeId, userId);
-    if (!member) throw new NotFoundException();
+    if (member?.status !== 'active') throw new NotFoundException();
     const day = localDate(new Date(), member.timezone);
     if (summarize(member.startDate, day, []).finished) throw new BadRequestException('This challenge is finished');
     const [previous] = await this.db
