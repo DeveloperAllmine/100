@@ -1,0 +1,33 @@
+import { BadRequestException, Controller, Delete, Get, Param, Put, Query, UseGuards } from '@nestjs/common';
+import { AuthGuard, UserId } from '../auth/auth.guard.js';
+import { FeedService } from './feed.service.js';
+
+@Controller()
+@UseGuards(AuthGuard)
+export class FeedController {
+  constructor(private readonly feedService: FeedService) {}
+
+  @Get('feed')
+  feed(@UserId() userId: string, @Query('before') before?: string) {
+    const cursor = before === undefined ? undefined : new Date(before);
+    if (cursor && Number.isNaN(cursor.getTime())) throw new BadRequestException('Invalid before');
+    return this.feedService.feed(userId, cursor);
+  }
+
+  @Get('users/suggested')
+  async suggested(@UserId() userId: string) {
+    return { users: await this.feedService.suggested(userId) };
+  }
+
+  @Put('follows/:userId')
+  async follow(@UserId() userId: string, @Param('userId') followeeId: string) {
+    await this.feedService.follow(userId, followeeId);
+    return { following: true };
+  }
+
+  @Delete('follows/:userId')
+  async unfollow(@UserId() userId: string, @Param('userId') followeeId: string) {
+    await this.feedService.unfollow(userId, followeeId);
+    return { following: false };
+  }
+}

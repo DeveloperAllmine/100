@@ -41,5 +41,15 @@
     },
     "cameraDenied": "Camera access is off. You can turn it on in Settings.",
     "signOut": "Sign out"
+  },
+  "feed": {
+    "title": "Feed",
+    "back": "Back",
+    "open": "Feed",
+    "empty": "No photos yet. Check back soon.",
+    "day": "Day {day}",
+    "follow": "Follow",
+    "unfollow": "Unfollow",
+    "photoLabel": "Photo by {name}, day {day}"
   }
 }

@@ -5,7 +5,7 @@ export const localDate = (now: Date, timeZone: string) => new Intl.DateTimeForma
 
 export const addDays = (day: string, count: number) => new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
 
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
 export function summarize(startDate: string, today: string, photoDays: string[]) {
   const done = new Set(photoDays);

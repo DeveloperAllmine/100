@@ -28,3 +28,25 @@ export async function uploadPhoto(uri: string) {
   form.append('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
   return (await challengeFrom(await auth.fetch('/photos', { method: 'POST', body: form })))!;
 }
+
+export type FeedPost = {
+  id: string;
+  userId: string;
+  name: string;
+  url: string;
+  dayNumber: number;
+  createdAt: string;
+  following: boolean;
+};
+
+/** Akışın bir sayfası; `before` önceki sayfanın `next` değeridir. */
+export async function getFeed(before?: string) {
+  const response = await auth.fetch(before ? `/feed?before=${encodeURIComponent(before)}` : '/feed');
+  if (!response.ok) throw new Error(`API ${response.status}`);
+  return (await response.json()) as { posts: FeedPost[]; next: string | null };
+}
+
+export async function setFollowing(userId: string, following: boolean) {
+  const response = await auth.fetch(`/follows/${encodeURIComponent(userId)}`, { method: following ? 'PUT' : 'DELETE' });
+  if (!response.ok) throw new Error(`API ${response.status}`);
+}

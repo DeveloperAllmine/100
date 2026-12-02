@@ -36,6 +36,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Protected guard={user !== null}>
               <Stack.Screen name="index" />
+              <Stack.Screen name="feed" />
             </Stack.Protected>
             <Stack.Protected guard={user === null}>
               <Stack.Screen name="sign-in" />

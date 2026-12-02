@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import { Link } from 'expo-router';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -132,6 +133,10 @@ export default function HomeScreen() {
               <Button title={t('home.empty.cta')} onPress={chooseSource} loading={uploading} />
             </View>
           )}
+
+          <Link href="/feed" style={styles.signOut}>
+            <ThemedText type="link">{t('feed.open', {}, 'Feed')}</ThemedText>
+          </Link>
 
           <Pressable accessibilityRole="button" onPress={() => void auth.logout()} style={styles.signOut}>
             <ThemedText type="link" themeColor="textSecondary">
