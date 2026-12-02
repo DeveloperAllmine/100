@@ -47,6 +47,29 @@ export async function getFeed(before?: string) {
 }
 
 export async function setFollowing(userId: string, following: boolean) {
-  const response = await auth.fetch(`/follows/${encodeURIComponent(userId)}`, { method: following ? 'PUT' : 'DELETE' });
+  const response = await auth.fetch(`/follows/${encodeURIComponent(userId)}`, {
+    method: following ? 'PUT' : 'DELETE',
+  });
   if (!response.ok) throw new Error(`API ${response.status}`);
+}
+
+export type Profile = { userId: string; username: string };
+
+/** Giriş yapmış kullanıcının profili; kullanıcı adı seçmediyse null. */
+export async function getMyProfile() {
+  const response = await auth.fetch('/me');
+  if (!response.ok) throw new Error(`API ${response.status}`);
+  return ((await response.json()) as { profile: Profile | null }).profile;
+}
+
+/** Ad alınmışsa null döner. */
+export async function setUsername(username: string) {
+  const response = await auth.fetch('/me/profile', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username }),
+  });
+  if (response.status === 409) return null;
+  if (!response.ok) throw new Error(`API ${response.status}`);
+  return ((await response.json()) as { profile: Profile }).profile;
 }

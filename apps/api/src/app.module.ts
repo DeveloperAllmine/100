@@ -8,11 +8,13 @@ import { ChallengeService } from './challenge/challenge.service.js';
 import { FeedController } from './feed/feed.controller.js';
 import { FeedService } from './feed/feed.service.js';
 import { createDb } from './db/db.js';
+import { ProfileController } from './profile/profile.controller.js';
+import { ProfileService } from './profile/profile.service.js';
 import { storageOptions } from './storage.js';
 
 @Module({
   imports: [DrizzleModule.forRootAsync({ useFactory: createDb }), StorageModule.forRootAsync({ useFactory: storageOptions })],
-  controllers: [AuthController, ChallengeController, FeedController],
-  providers: [AuthService, ChallengeService, FeedService],
+  controllers: [AuthController, ChallengeController, FeedController, ProfileController],
+  providers: [AuthService, ChallengeService, FeedService, ProfileService],
 })
 export class AppModule {}

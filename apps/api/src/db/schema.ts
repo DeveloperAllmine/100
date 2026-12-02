@@ -40,3 +40,10 @@ export const follows = pgTable(
   },
   (t) => [primaryKey({ columns: [t.followerId, t.followeeId] })],
 );
+
+/** Kullanıcının herkese görünen adı. Kayıt Multi Auth kimliğine bağlı; kullanıcı adı küçük harfle saklanır. */
+export const profiles = pgTable('profiles', {
+  userId: text().primaryKey(),
+  username: text().notNull().unique(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
