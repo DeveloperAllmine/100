@@ -61,3 +61,6 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+/** Tam sayfa kutlama ve başlama ekranlarının rengi */
+export const Accent = '#FF5A36';

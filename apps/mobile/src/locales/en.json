@@ -2,7 +2,8 @@
   "common": {
     "error": "Something went wrong. Please try again.",
     "cancel": "Cancel",
-    "retry": "Try again"
+    "retry": "Try again",
+    "continue": "Continue"
   },
   "signIn": {
     "title": "100",
@@ -16,11 +17,6 @@
     "resend": "Send a new code"
   },
   "home": {
-    "empty": {
-      "title": "Start your 100 days",
-      "body": "Upload your first photo to begin. Then come back every day and add one more.",
-      "cta": "Upload first photo"
-    },
     "started": {
       "title": "Congratulations, you've started!",
       "body": "Day 1 is done. Your next 99 days are waiting in the calendar."
@@ -40,6 +36,22 @@
       "library": "Choose from library"
     },
     "cameraDenied": "Camera access is off. You can turn it on in Settings.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "reminder": {
+      "title": "Don't lose your streak!",
+      "body": "Day {day} has started. Add today's photo to keep going.",
+      "later": "Later"
+    },
+    "closePhoto": "Close photo",
+    "start": {
+      "title": "Ready? Let's start",
+      "body": "One photo a day, for 100 days.",
+      "hold": "Hold to start",
+      "pickTitle": "Now take your first photo"
+    },
+    "streakScreen": {
+      "title": "{count} day streak!",
+      "body": "Come back tomorrow to keep it going."
+    }
   }
 }
