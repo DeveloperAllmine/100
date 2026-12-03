@@ -1,19 +1,36 @@
 import { router, Stack } from 'expo-router';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
-import { useEffect, useState } from 'react';
+import { SymbolView } from 'expo-symbols';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { TAB_BAR_HEIGHT } from '@/components/glass-tab-bar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Palette, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { search, setFollowing, type UserResult } from '@/lib/api';
+import { useUser } from '@/lib/auth';
+import { storage } from '@/lib/storage';
+import type { SearchBarCommands } from 'react-native-screens';
 
 type Results = Awaited<ReturnType<typeof search>>;
 
 /** Yazmayı bitirmesi beklenir; her harfte istek gitmez. */
 const DEBOUNCE_MS = 250;
+const RECENT_MAX = 10;
+
+/** Son aramalar cihazda, kişiye göre ayrı tutulur. */
+function readRecent(key: string): string[] {
+  try {
+    const list: unknown = JSON.parse(storage.getString(key) ?? '[]');
+    return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function SearchScreen() {
   const { t } = useTranslationOTA();
@@ -24,6 +41,21 @@ export default function SearchScreen() {
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const trimmed = query.trim();
+  const searchBar = useRef<SearchBarCommands>(null);
+  const recentKey = `recentSearches:${useUser()?.id ?? ''}`;
+  const [recent, setRecent] = useState(() => readRecent(recentKey));
+  const saveRecent = (list: string[]) => {
+    setRecent(list);
+    storage.set(recentKey, JSON.stringify(list));
+  };
+  /** Aranan metin; aynısı varsa başa taşınır. */
+  const remember = () => {
+    if (trimmed) saveRecent([trimmed, ...recent.filter((item) => item.toLocaleLowerCase() !== trimmed.toLocaleLowerCase())].slice(0, RECENT_MAX));
+  };
+  const pickRecent = (item: string) => {
+    searchBar.current?.setText(item);
+    setQuery(item);
+  };
 
   useEffect(() => {
     if (!trimmed) return;
@@ -71,15 +103,17 @@ export default function SearchScreen() {
     <ThemedView style={styles.fill}>
       <Stack.Screen
         options={{
-          headerShown: true,
           title: t('search.title', {}, 'Search'),
-          headerBackTitle: t('feed.back', {}, 'Back'),
           headerSearchBarOptions: {
             placeholder: t('search.placeholder', {}, 'People and challenges'),
             autoCapitalize: 'none',
             autoFocus: true,
             hideWhenScrolling: false,
+            // iOS 26 aramayı alt araç çubuğuna koyar; orası kendi alt menümüzün arkasında kalır.
+            placement: 'stacked',
+            ref: searchBar,
             onChangeText: (event) => setQuery(event.nativeEvent.text),
+            onSearchButtonPress: remember,
           },
         }}
       />
@@ -88,6 +122,35 @@ export default function SearchScreen() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
+        {!trimmed && recent.length ? (
+          <>
+            <View style={styles.recentHead}>
+              <ThemedText type="smallBold">{t('search.recent', {}, 'Recent')}</ThemedText>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => saveRecent([])}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('search.clearRecent', {}, 'Clear all')}
+                </ThemedText>
+              </Pressable>
+            </View>
+            {recent.map((item) => (
+              <View key={item} style={styles.recent}>
+                <Pressable accessibilityRole="button" onPress={() => pickRecent(item)} style={[styles.fill, styles.person]}>
+                  <SymbolView name="clock.arrow.circlepath" size={18} tintColor={Palette.inkMuted} />
+                  <ThemedText numberOfLines={1} style={styles.fill}>
+                    {item}
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('search.removeRecent', { query: item }, `Remove ${item}`)}
+                  onPress={() => saveRecent(recent.filter((each) => each !== item))}
+                  style={styles.remove}>
+                  <SymbolView name="xmark" size={14} tintColor={Palette.inkMuted} />
+                </Pressable>
+              </View>
+            ))}
+          </>
+        ) : null}
         {failed ? <ThemedText themeColor="textSecondary">{t('common.error')}</ThemedText> : null}
         {loading && !data ? <ActivityIndicator /> : null}
         {data && !data.users.length && !data.challenges.length && !loading ? (
@@ -97,11 +160,20 @@ export default function SearchScreen() {
         {data?.users.length ? <ThemedText type="smallBold">{t('search.people', {}, 'People')}</ThemedText> : null}
         {data?.users.map((user) => (
           <View key={user.userId} style={row}>
-            <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/user/[id]', params: { id: user.userId } })} style={styles.fill}>
-              <ThemedText>{user.name}</ThemedText>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => {
+                remember();
+                router.push({ pathname: '/user/[id]', params: { id: user.userId } });
+              }}
+              style={[styles.fill, styles.person]}>
+              <Avatar name={user.name} url={user.avatarUrl} size={40} />
+              <ThemedText style={styles.nick}>@{user.name}</ThemedText>
             </Pressable>
             <Button
-              title={user.following ? t('feed.unfollow', {}, 'Unfollow') : t('feed.follow', {}, 'Follow')}
+              compact
+              variant={user.following ? 'ghost' : 'primary'}
+              title={user.following ? t('feed.unfollow', {}, 'Following') : t('feed.follow', {}, 'Follow')}
               loading={pending === user.userId}
               onPress={() => void toggleFollow(user)}
             />
@@ -113,7 +185,10 @@ export default function SearchScreen() {
           <Pressable
             key={challenge.id}
             accessibilityRole="button"
-            onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } })}
+            onPress={() => {
+              remember();
+              router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } });
+            }}
             style={row}>
             <View style={styles.fill}>
               <ThemedText type="smallBold">{challenge.title}</ThemedText>
@@ -134,6 +209,11 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { padding: Spacing.three, gap: Spacing.three, flexGrow: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 16 },
+  content: { padding: Spacing.three, paddingBottom: TAB_BAR_HEIGHT + Spacing.six, gap: Spacing.three, flexGrow: 1 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  nick: { fontWeight: 600 },
+  recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  recent: { flexDirection: 'row', alignItems: 'stretch', gap: Spacing.three },
+  remove: { padding: Spacing.three, marginRight: -Spacing.three },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: Radius.lg, borderWidth: 1, borderColor: Palette.line },
 });

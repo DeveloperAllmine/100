@@ -1,11 +1,11 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { StorageDisk } from '@nestjs/storage';
-import { alias } from 'drizzle-orm/pg-core';
-import { and, asc, count, desc, eq, ilike, inArray, notInArray } from 'drizzle-orm';
+import { alias, type SelectedFields } from 'drizzle-orm/pg-core';
+import { and, asc, count, desc, eq, exists, ilike, inArray, notInArray, or } from 'drizzle-orm';
 import type { Database } from '../db/db.js';
 import { challengeMembers, challenges, photos, profiles } from '../db/schema.js';
-import { likePattern, localDate, summarize } from './challenge.js';
+import { CHALLENGE_DAYS, daysBetween, likePattern, localDate, summarize } from './challenge.js';
 
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 500;
@@ -16,6 +16,8 @@ type Member = typeof challengeMembers.$inferSelect;
 
 /** Profili açılan kişinin üyeliği; üye sayısını tutan challengeMembers'tan ayrı */
 const member = alias(challengeMembers, 'member');
+/** Profile bakan kişinin üyeliği */
+const viewerMember = alias(challengeMembers, 'viewer_member');
 
 /** Geçersiz saat dilimi 400 olsun; hata yalnızca burada yakalanır. */
 function today(timezone: string) {
@@ -34,9 +36,10 @@ export class ChallengeService {
   ) {}
 
   /** Challenge'ın bilgileri, kuranın kullanıcı adı ve üye sayısıyla. */
-  private cards() {
+  private cards<E extends SelectedFields>(extra = {} as E) {
     return this.db
       .select({
+        ...extra,
         id: challenges.id,
         title: challenges.title,
         description: challenges.description,
@@ -110,21 +113,40 @@ export class ChallengeService {
     };
   }
 
-  /** Kişinin üyesi olduğu challenge'lar, yeni katıldığı önce; private olanların yalnızca bilgileri görünür. */
-  ofUser(userId: string) {
-    return this.cards()
+  /**
+   * Kişinin üyesi olduğu challenge'lar, yeni katıldığı önce; private olanların yalnızca bilgileri görünür.
+   * `dayNumber`: kişinin o challenge'daki günü; `joined`: bakan kişi de üye.
+   */
+  async ofUser(userId: string, viewerId: string) {
+    const rows = await this.cards({ startDate: member.startDate, timezone: member.timezone, viewerId: viewerMember.userId })
       .innerJoin(
         member,
-        and(eq(member.challengeId, challenges.id), eq(member.userId, userId), eq(member.status, 'active')),
+        and(
+          eq(member.challengeId, challenges.id),
+          eq(member.userId, userId),
+          eq(member.status, 'active'),
+          // Profilde sadece başlanmış challenge'lar: en az bir fotoğraf
+          exists(this.db.select().from(photos).where(and(eq(photos.challengeId, challenges.id), eq(photos.userId, userId)))),
+        ),
       )
-      .groupBy(challenges.id, profiles.username, member.joinedAt)
+      .leftJoin(
+        viewerMember,
+        and(eq(viewerMember.challengeId, challenges.id), eq(viewerMember.userId, viewerId), eq(viewerMember.status, 'active')),
+      )
+      .groupBy(challenges.id, profiles.username, member.joinedAt, member.startDate, member.timezone, viewerMember.userId)
       .orderBy(desc(member.joinedAt));
+    return rows.map(({ startDate, timezone, viewerId: viewer, ...card }) => ({
+      ...card,
+      dayNumber: Math.min(daysBetween(startDate, localDate(new Date(), timezone)) + 1, CHALLENGE_DAYS),
+      joined: viewer !== null,
+    }));
   }
 
-  /** Başlığında `query` geçen public challenge'lar, yeni olan önce. */
+  /** Başlığında ya da açıklamasında `query` geçen public challenge'lar, yeni olan önce. */
   search(query: string) {
+    const pattern = likePattern(query);
     return this.cards()
-      .where(and(eq(challenges.visibility, 'public'), ilike(challenges.title, likePattern(query))))
+      .where(and(eq(challenges.visibility, 'public'), or(ilike(challenges.title, pattern), ilike(challenges.description, pattern))))
       .orderBy(desc(challenges.createdAt))
       .limit(DISCOVER);
   }

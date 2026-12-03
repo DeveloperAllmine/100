@@ -43,6 +43,9 @@ const send = (path: string, body: object) => auth.fetch(path, { method: 'POST', 
 export const listChallenges = async () =>
   json<{ mine: (ChallengeCard & { progress: Progress })[]; discover: (ChallengeCard & { requested: boolean })[] }>(await auth.fetch('/challenges'));
 
+/** Bugün fotoğrafı henüz yüklenmemiş, sürmekte olan challenge'lar */
+export const dueToday = <C extends { progress: Progress }>(mine: C[]) => mine.filter(({ progress }) => !progress.finished && !progress.uploadedToday);
+
 export const getChallenge = async (id: string) => (await json<{ challenge: Challenge }>(await auth.fetch(`/challenges/${encodeURIComponent(id)}`))).challenge;
 
 export const createChallenge = async (title: string, description: string, visibility: ChallengeCard['visibility']) =>
@@ -74,19 +77,34 @@ export type FeedPost = {
   id: string;
   userId: string;
   name: string;
+  avatarUrl: string | null;
   challengeId: string;
   challengeTitle: string;
   url: string;
   dayNumber: number;
   createdAt: string;
   following: boolean;
+  /** Sen de bu challenge'ın üyesisin */
+  joined: boolean;
+  /** Fotoğrafa atılan alev (beğeni) sayısı */
+  fireCount: number;
+  /** Sen alev attın */
+  fired: boolean;
 };
 
+export type FeedTab = 'following' | 'foryou';
+
 /** Akışın bir sayfası; `before` önceki sayfanın `next` değeridir. */
-export async function getFeed(before?: string) {
-  const response = await auth.fetch(before ? `/feed?before=${encodeURIComponent(before)}` : '/feed');
+export async function getFeed(tab: FeedTab, before?: string) {
+  const response = await auth.fetch(`/feed?tab=${tab}${before ? `&before=${encodeURIComponent(before)}` : ''}`);
   if (!response.ok) throw new Error(`API ${response.status}`);
   return (await response.json()) as { posts: FeedPost[]; next: string | null };
+}
+
+/** Fotoğrafa alev atar ya da geri alır; güncel sayıyı döner. */
+export async function setFire(photoId: string, fired: boolean) {
+  const response = await auth.fetch(`/photos/${encodeURIComponent(photoId)}/fire`, { method: fired ? 'PUT' : 'DELETE' });
+  return json<{ fired: boolean; fireCount: number }>(response);
 }
 
 export async function setFollowing(userId: string, following: boolean) {
@@ -96,7 +114,7 @@ export async function setFollowing(userId: string, following: boolean) {
   if (!response.ok) throw new Error(`API ${response.status}`);
 }
 
-export type Profile = { userId: string; username: string };
+export type Profile = { userId: string; username: string; avatarUrl: string | null };
 
 /** Giriş yapmış kullanıcının profili; kullanıcı adı seçmediyse null. */
 export async function getMyProfile() {
@@ -117,7 +135,14 @@ export async function setUsername(username: string) {
   return ((await response.json()) as { profile: Profile }).profile;
 }
 
-export type UserResult = { userId: string; name: string; following: boolean };
+/** Profil fotoğrafını koyar; eskisi sunucuda silinir. */
+export async function setAvatar(uri: string) {
+  const form = new FormData();
+  form.append('photo', new File(uri) as unknown as Blob);
+  return json<{ avatarUrl: string }>(await auth.fetch('/me/avatar', { method: 'PUT', body: form }));
+}
+
+export type UserResult = { userId: string; name: string; avatarUrl: string | null; following: boolean };
 
 /** Kullanıcı adına göre kişiler, başlığa göre public challenge'lar */
 export const search = async (query: string, signal?: AbortSignal) =>
@@ -126,6 +151,7 @@ export const search = async (query: string, signal?: AbortSignal) =>
 export type UserProfile = {
   userId: string;
   name: string;
+  avatarUrl: string | null;
   followerCount: number;
   followingCount: number;
   /** Sen onu takip ediyorsun */
@@ -136,4 +162,4 @@ export type UserProfile = {
 
 /** Kişinin profili ve üyesi olduğu challenge'lar */
 export const getUser = async (userId: string) =>
-  json<{ profile: UserProfile; challenges: ChallengeCard[] }>(await auth.fetch(`/users/${encodeURIComponent(userId)}`));
+  json<{ profile: UserProfile; challenges: (ChallengeCard & { dayNumber: number; joined: boolean })[] }>(await auth.fetch(`/users/${encodeURIComponent(userId)}`));

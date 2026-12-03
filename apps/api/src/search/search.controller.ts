@@ -3,7 +3,7 @@ import { AuthGuard, UserId } from '../auth/auth.guard.js';
 import { ChallengeService } from '../challenge/challenge.service.js';
 import { FeedService } from '../feed/feed.service.js';
 
-/** Aranan metnin en uzun hali; kullanıcı adı en çok 20, başlık en çok 60 karakter. */
+/** Aranan metnin en uzun hali; kullanıcı adı en çok 20, başlık en çok 60 karakter (açıklamada daha uzun parçalar aranmaz). */
 const QUERY_MAX = 60;
 
 @Controller('search')
@@ -14,7 +14,7 @@ export class SearchController {
     private readonly challenges: ChallengeService,
   ) {}
 
-  /** Kişiler kullanıcı adına, challenge'lar başlığına göre; private challenge'lar aranmaz. */
+  /** Kişiler kullanıcı adına, challenge'lar başlığına ya da açıklamasına göre; private challenge'lar aranmaz. */
   @Get()
   async search(@UserId() userId: string, @Query('q') q: unknown) {
     const query = typeof q === 'string' ? q.trim().slice(0, QUERY_MAX) : '';

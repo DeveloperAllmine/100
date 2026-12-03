@@ -1,21 +1,20 @@
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { Sheet } from '@/components/sheet';
 import { StartScreen } from '@/components/start-screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Palette, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { answerRequest, getChallenge, getRequests, joinChallenge, uploadPhoto, type Challenge, type JoinRequest } from '@/lib/api';
 import { useUser } from '@/lib/auth';
-
-const CELL = 64;
+import { pickPhoto, type PhotoSource } from '@/lib/photo';
 
 const addDays = (day: string, count: number) => new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
 
@@ -35,13 +34,24 @@ export default function ChallengeScreen() {
   const [viewing, setViewing] = useState<string | null>(null);
   /** Seri uyarısının en son gösterildiği gün: aynı gün ikinci kez sorulmasın */
   const remindedFor = useRef<string | null>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const { height } = useWindowDimensions();
+  /** Takvim açılışta bir kez bugünün satırına kaydırılır; sonra kullanıcının kaydırması bozulmaz. */
+  const scrolledToToday = useRef(false);
   /** Yüklemeden sonra gösterilen tam sayfa ekran */
   const [celebration, setCelebration] = useState<'started' | 'streak' | null>(null);
+  /** Açık alt kart: seri hatırlatması ya da fotoğraf kaynağı */
+  const [sheet, setSheet] = useState<'reminder' | 'source' | null>(null);
   const progress = challenge?.progress;
 
+  // Günün fotoğraf ekranından dönünce seri ve takvim güncel olsun.
+  useFocusEffect(
+    useCallback(() => {
+      getChallenge(id).then(setChallenge, () => setFailed(true));
+    }, [id]),
+  );
   useEffect(() => {
     const load = () => getChallenge(id).then(setChallenge, () => setFailed(true));
-    void load();
     // Uygulama açıkken gün dönmüş olabilir: öne gelince sunucudaki "bugün" yeniden okunur.
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void load();
@@ -80,27 +90,16 @@ export default function ChallengeScreen() {
     }
   };
 
-  const upload = async (source: 'camera' | 'library') => {
+  const upload = async (source: PhotoSource) => {
     if (!progress) return;
     setBusy(true);
     try {
-      if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-        Alert.alert(t('home.cameraDenied'));
-        return;
-      }
-      // Sunucu HEIC kabul etmez; "Compatible" iOS seçicisine fotoğrafı JPEG'e çevirtir.
-      const options: ImagePicker.ImagePickerOptions = {
-        mediaTypes: ['images'],
-        quality: 0.8,
-        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-      };
-      const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-      const asset = result.assets?.[0];
-      if (result.canceled || !asset) return;
+      const uri = await pickPhoto(source, t);
+      if (!uri) return;
 
       const starting = progress.completed === 0;
       const replacing = progress.uploadedToday;
-      setChallenge(await uploadPhoto(id, asset.uri));
+      setChallenge(await uploadPhoto(id, uri));
       if (!replacing) setCelebration(starting ? 'started' : 'streak');
     } catch (error) {
       console.warn('Photo upload failed', error);
@@ -110,25 +109,22 @@ export default function ChallengeScreen() {
     }
   };
 
-  const chooseSource = () =>
-    Alert.alert(t('home.source.title'), undefined, [
-      { text: t('home.source.camera'), onPress: () => void upload('camera') },
-      { text: t('home.source.library'), onPress: () => void upload('library') },
-      { text: t('common.cancel'), style: 'cancel' },
-    ]);
+  /** Bugünün fotoğrafı yoksa basılı tutmalı fotoğraf ekranı; varsa değiştirmek için kaynak sorulur. */
+  const addPhoto = () => {
+    setSheet(null);
+    if (progress?.uploadedToday) setSheet('source');
+    else router.push({ pathname: '/checkin/[id]', params: { id } });
+  };
+  const pickFrom = (source: PhotoSource) => {
+    setSheet(null);
+    void upload(source);
+  };
 
   useEffect(() => {
     if (!progress || progress.completed === 0 || progress.finished || progress.uploadedToday || remindedFor.current === progress.today) return;
     remindedFor.current = progress.today;
-    Alert.alert(
-      t('home.reminder.title', {}, "Don't lose your streak!"),
-      t('home.reminder.body', { day: progress.dayNumber }, `Day ${progress.dayNumber} has started. Add today's photo to keep going.`),
-      [
-        { text: t('home.reminder.later', {}, 'Later'), style: 'cancel' },
-        { text: t('home.upload'), onPress: chooseSource },
-      ],
-    );
-  });
+    setSheet('reminder');
+  }, [progress]);
 
   if (challenge === undefined) {
     return (
@@ -181,6 +177,7 @@ export default function ChallengeScreen() {
                   : t('challenge.joinHint', {}, 'Your day 1 starts the day you join.')}
             </ThemedText>
             <Button
+              variant="sky"
               title={
                 challenge.requested
                   ? t('challenge.requested', {}, 'Requested')
@@ -210,7 +207,7 @@ export default function ChallengeScreen() {
         <ThemedText style={styles.onAccent}>
           {celebration === 'started' ? t('home.started.body') : t('home.streakScreen.body', {}, 'Come back tomorrow to keep it going.')}
         </ThemedText>
-        <Button title={t('common.continue', {}, 'Continue')} onPress={() => setCelebration(null)} />
+        <Button variant="glass" title={t('common.continue', {}, 'Continue')} onPress={() => setCelebration(null)} />
       </View>
     </Modal>
   );
@@ -230,7 +227,7 @@ export default function ChallengeScreen() {
   return (
     <ThemedView style={styles.fill}>
       <SafeAreaView style={styles.fill}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView ref={scroll} contentContainerStyle={styles.content}>
           {back}
           <View style={styles.header}>
             <View style={styles.fill}>
@@ -247,8 +244,16 @@ export default function ChallengeScreen() {
             </ThemedText>
           </View>
 
-          {/* Şerit bugüne kaydırılmış açılır; bugünden önce iki gün görünür kalır. */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, progress.dayNumber - 3) * CELL, y: 0 }}>
+          {/* Bütün günler ekran genişliğinde, haftalık satırlar halinde aşağı doğru dizilir. */}
+          <View
+            style={styles.grid}
+            onLayout={({ nativeEvent: { layout } }) => {
+              if (scrolledToToday.current) return;
+              scrolledToToday.current = true;
+              // Bugünün satırı ekranın ortasına yakın gelir; zaten görünüyorsa sayfa en üstte kalır.
+              const row = Math.floor((progress.dayNumber - 1) / 7);
+              scroll.current?.scrollTo({ y: Math.max(0, layout.y + row * (layout.width / 7) - height * 0.4), animated: false });
+            }}>
             {Array.from({ length: progress.totalDays }, (_, index) => {
               const day = addDays(progress.startDate, index);
               const url = photoByDay.get(day);
@@ -264,7 +269,7 @@ export default function ChallengeScreen() {
                     style={[
                       styles.cellInner,
                       { backgroundColor: theme.backgroundElement, opacity: day > progress.today ? 0.5 : 1 },
-                      day === progress.today && { borderWidth: 2, borderColor: theme.text },
+                      day === progress.today && { borderWidth: 2, borderColor: Palette.violet },
                     ]}>
                     {url ? <Image source={url} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
                     <ThemedText type="smallBold" style={url ? styles.cellNumberOnPhoto : undefined}>
@@ -274,9 +279,7 @@ export default function ChallengeScreen() {
                 </Pressable>
               );
             })}
-          </ScrollView>
-
-          {progress.finished ? null : <Button title={t(progress.uploadedToday ? 'home.replace' : 'home.upload')} onPress={chooseSource} loading={busy} />}
+          </View>
 
           {requests.length ? (
             <View style={styles.about}>
@@ -297,6 +300,11 @@ export default function ChallengeScreen() {
 
           <View style={styles.about}>{about}</View>
         </ScrollView>
+        {progress.finished ? null : (
+          <View style={styles.footer}>
+            <Button title={progress.uploadedToday ? t('home.replace') : t('today.add', {}, 'Light it up')} onPress={addPhoto} loading={busy} />
+          </View>
+        )}
       </SafeAreaView>
 
       <Modal visible={viewing !== null} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setViewing(null)}>
@@ -309,6 +317,19 @@ export default function ChallengeScreen() {
         </Pressable>
       </Modal>
       {celebrationModal}
+      <Sheet
+        visible={sheet === 'reminder'}
+        onClose={() => setSheet(null)}
+        emoji="🔥"
+        title={t('home.reminder.title', {}, "Don't lose your streak!")}
+        body={t('home.reminder.body', { day: progress.dayNumber }, `Day ${progress.dayNumber} has started. Add today's photo to keep going.`)}>
+        <Button title={t('today.add', {}, 'Light it up')} onPress={addPhoto} />
+        <Button variant="ghost" title={t('home.reminder.later', {}, 'Later')} onPress={() => setSheet(null)} />
+      </Sheet>
+      <Sheet visible={sheet === 'source'} onClose={() => setSheet(null)} emoji="📸" title={t('home.source.title')}>
+        <Button title={t('home.source.camera')} onPress={() => pickFrom('camera')} />
+        <Button variant="ghost" title={t('home.source.library')} onPress={() => pickFrom('library')} />
+      </Sheet>
     </ThemedView>
   );
 }
@@ -322,8 +343,10 @@ const styles = StyleSheet.create({
   request: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   decline: { padding: Spacing.two },
   back: { alignSelf: 'flex-start', paddingVertical: Spacing.two },
-  onAccent: { color: '#ffffff', textAlign: 'center' },
-  cell: { width: CELL, height: CELL, padding: Spacing.half },
+  onAccent: { color: Palette.onViolet, textAlign: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -Spacing.half },
+  cell: { width: `${100 / 7}%`, aspectRatio: 1, padding: Spacing.half },
+  footer: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two },
   cellInner: { flex: 1, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   cellNumberOnPhoto: { color: '#ffffff', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
   viewer: { flex: 1, backgroundColor: '#000000' },

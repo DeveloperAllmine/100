@@ -5,7 +5,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNotNull, lt, ne, notInArra
 import { alias } from 'drizzle-orm/pg-core';
 import { daysBetween, likePattern } from '../challenge/challenge.js';
 import type { Database } from '../db/db.js';
-import { challengeMembers, challenges, follows, photos, profiles } from '../db/schema.js';
+import { challengeMembers, challenges, fires, follows, photos, profiles } from '../db/schema.js';
 
 /** Akışı isteyen kişinin üyeliği */
 const viewer = alias(challengeMembers, 'viewer');
@@ -21,6 +21,10 @@ export class FeedService {
     private readonly disk: StorageDisk,
   ) {}
 
+  private avatar(key: string | null) {
+    return key ? this.disk.url(key) : null;
+  }
+
   async follow(userId: string, followeeId: string) {
     if (followeeId === userId) throw new BadRequestException('You cannot follow yourself');
     const [exists] = await this.db.select({ id: profiles.userId }).from(profiles).where(eq(profiles.userId, followeeId));
@@ -32,10 +36,40 @@ export class FeedService {
     await this.db.delete(follows).where(and(eq(follows.followerId, userId), eq(follows.followeeId, followeeId)));
   }
 
+  /** Fotoğrafa alev atar ya da geri alır; private challenge'ın fotoğrafına yalnızca üyeler atabilir. Fotoğrafın güncel alev sayısını döner. */
+  async fire(userId: string, photoId: string, on: boolean) {
+    const [photo] = await this.db
+      .select({ id: photos.id })
+      .from(photos)
+      .innerJoin(challenges, eq(challenges.id, photos.challengeId))
+      .leftJoin(viewer, and(eq(viewer.challengeId, photos.challengeId), eq(viewer.userId, userId), eq(viewer.status, 'active')))
+      .where(and(eq(photos.id, photoId), or(eq(challenges.visibility, 'public'), isNotNull(viewer.userId))));
+    if (!photo) throw new NotFoundException();
+    if (on) await this.db.insert(fires).values({ photoId, userId }).onConflictDoNothing();
+    else await this.db.delete(fires).where(and(eq(fires.photoId, photoId), eq(fires.userId, userId)));
+    const [{ fireCount }] = await this.db.select({ fireCount: count() }).from(fires).where(eq(fires.photoId, photoId));
+    return { fired: on, fireCount };
+  }
+
+  /** Fotoğrafların alev sayısı ve bakan kişinin alev atıp atmadığı. */
+  private async fireCounts(userId: string, photoIds: string[]) {
+    if (!photoIds.length) return new Map<string, { fireCount: number; fired: boolean }>();
+    const rows = await this.db
+      .select({ photoId: fires.photoId, fireCount: count(), fired: sql<boolean>`bool_or(${fires.userId} = ${userId})` })
+      .from(fires)
+      .where(inArray(fires.photoId, photoIds))
+      .groupBy(fires.photoId);
+    return new Map(rows.map(({ photoId, ...rest }) => [photoId, rest]));
+  }
+
   /** Kişinin profili: takipçi ve takip ettiği sayısı, onu takip edip etmediğin ve seni takip edip etmediği. */
   async profile(viewerId: string, userId: string) {
-    const [user] = await this.db.select({ userId: profiles.userId, name: profiles.username }).from(profiles).where(eq(profiles.userId, userId));
-    if (!user) throw new NotFoundException();
+    const [row] = await this.db
+      .select({ userId: profiles.userId, name: profiles.username, avatarKey: profiles.avatarKey })
+      .from(profiles)
+      .where(eq(profiles.userId, userId));
+    if (!row) throw new NotFoundException();
+    const { avatarKey, ...user } = row;
     const [[followers], [followees], edges] = await Promise.all([
       this.db.select({ count: count() }).from(follows).where(eq(follows.followeeId, userId)),
       this.db.select({ count: count() }).from(follows).where(eq(follows.followerId, userId)),
@@ -48,6 +82,7 @@ export class FeedService {
     ]);
     return {
       ...user,
+      avatarUrl: this.avatar(avatarKey),
       followerCount: followers.count,
       followingCount: followees.count,
       following: edges.some((edge) => edge.followerId === viewerId && viewerId !== userId),
@@ -58,13 +93,13 @@ export class FeedService {
   /** Kullanıcı adında `query` geçen kişiler; adı `query` ile başlayanlar önce. */
   async search(userId: string, query: string) {
     const rows = await this.db
-      .select({ userId: profiles.userId, name: profiles.username, followerId: follows.followerId })
+      .select({ userId: profiles.userId, name: profiles.username, avatarKey: profiles.avatarKey, followerId: follows.followerId })
       .from(profiles)
       .leftJoin(follows, and(eq(follows.followerId, userId), eq(follows.followeeId, profiles.userId)))
       .where(and(ne(profiles.userId, userId), ilike(profiles.username, likePattern(query))))
       .orderBy(sql`${profiles.username} not ilike ${likePattern(query, 'prefix')}`, asc(profiles.username))
       .limit(SUGGESTED);
-    return rows.map(({ followerId, ...user }) => ({ ...user, following: followerId !== null }));
+    return rows.map(({ followerId, avatarKey, ...user }) => ({ ...user, avatarUrl: this.avatar(avatarKey), following: followerId !== null }));
   }
 
   /**
@@ -86,15 +121,17 @@ export class FeedService {
 
   /**
    * Takip edilenlerin ve önerilen kişilerin fotoğrafları, yeni olan önce.
+   * `tab`: following = yalnız takip edilenler, foryou = yalnız önerilenler; verilmezse ikisi birlikte.
    * shortcut: imleç milisaniye hassasiyetinde; sayfa sınırında aynı milisaniyeye düşen fotoğraf atlanabilir, sorun olursa (createdAt, id) imlecine geç.
    */
-  async feed(userId: string, before?: Date) {
-    const suggested = (await this.suggested(userId)).map((user) => user.userId);
+  async feed(userId: string, before?: Date, tab?: 'following' | 'foryou') {
+    const suggested = tab === 'following' ? [] : (await this.suggested(userId)).map((user) => user.userId);
     const rows = await this.db
       .select({
         id: photos.id,
         userId: photos.userId,
         name: profiles.username,
+        avatarKey: profiles.avatarKey,
         challengeId: photos.challengeId,
         challengeTitle: challenges.title,
         startDate: challengeMembers.startDate,
@@ -102,6 +139,7 @@ export class FeedService {
         key: photos.key,
         createdAt: photos.createdAt,
         followerId: follows.followerId,
+        viewerId: viewer.userId,
       })
       .from(photos)
       .innerJoin(challengeMembers, and(eq(challengeMembers.challengeId, photos.challengeId), eq(challengeMembers.userId, photos.userId)))
@@ -111,7 +149,11 @@ export class FeedService {
       .leftJoin(viewer, and(eq(viewer.challengeId, photos.challengeId), eq(viewer.userId, userId), eq(viewer.status, 'active')))
       .where(
         and(
-          or(isNotNull(follows.followerId), inArray(photos.userId, suggested)),
+          tab === 'foryou'
+            ? inArray(photos.userId, suggested)
+            : tab === 'following'
+              ? isNotNull(follows.followerId)
+              : or(isNotNull(follows.followerId), inArray(photos.userId, suggested)),
           // Private challenge'ların fotoğraflarını yalnızca üyeleri görür.
           or(eq(challenges.visibility, 'public'), isNotNull(viewer.userId)),
           before ? lt(photos.createdAt, before) : undefined,
@@ -119,17 +161,27 @@ export class FeedService {
       )
       .orderBy(desc(photos.createdAt))
       .limit(PAGE_SIZE);
+    const fireCounts = await this.fireCounts(
+      userId,
+      rows.map((row) => row.id),
+    );
     return {
       posts: rows.map((row) => ({
         id: row.id,
         userId: row.userId,
         name: row.name,
+        avatarUrl: this.avatar(row.avatarKey),
         challengeId: row.challengeId,
         challengeTitle: row.challengeTitle,
         url: this.disk.url(row.key),
         dayNumber: daysBetween(row.startDate, row.day) + 1,
         createdAt: row.createdAt.toISOString(),
         following: row.followerId !== null,
+        /** Akışı isteyen kişi bu challenge'ın üyesi */
+        joined: row.viewerId !== null,
+        fireCount: fireCounts.get(row.id)?.fireCount ?? 0,
+        /** Akışı isteyen kişi bu fotoğrafa alev atmış */
+        fired: fireCounts.get(row.id)?.fired ?? false,
       })),
       /** Sonraki sayfa için `before`; null = son sayfa */
       next: rows.length === PAGE_SIZE ? rows[rows.length - 1].createdAt.toISOString() : null,

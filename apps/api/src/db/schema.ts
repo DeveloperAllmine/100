@@ -64,5 +64,21 @@ export const follows = pgTable(
 export const profiles = pgTable('profiles', {
   userId: text().primaryKey(),
   username: text().notNull().unique(),
+  /** Profil fotoğrafının depolama anahtarı; yoksa null */
+  avatarKey: text(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Bir fotoğrafa atılan alev (beğeni); kişi başına bir tane. */
+export const fires = pgTable(
+  'fires',
+  {
+    photoId: uuid()
+      .notNull()
+      .references(() => photos.id, { onDelete: 'cascade' }),
+    /** Alevi atan kişinin Multi Auth kimliği */
+    userId: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.photoId, t.userId] })],
+);

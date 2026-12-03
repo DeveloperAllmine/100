@@ -1,0 +1,146 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f7862d72-bafa-41ef-8e0e-1a1a6f9aac00",
+  "prevIds": [
+    "3b9c42aa-1844-4dce-a598-542723772af9"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "fires"
+      ],
+      "writes": [
+        "s|tbl|public.fires",
+        "n|tbl|public.fires",
+        "e|tbl|public.fires",
+        "n|rel|public.fires",
+        "n|type|public.fires",
+        "n|rel|public.fires_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "fires"
+      ],
+      "writes": [
+        "s|fk|public.fires.fires_photoId_photos_id_fkey",
+        "n|fk|public.fires.fires_photoId_photos_id_fkey",
+        "e|fk|public.fires.fires_photoId_photos_id_fkey",
+        "n|con|public.fires.fires_photoId_photos_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.fires",
+        "n|sch|public",
+        "n|tbl|public.photos",
+        "n|sch|public",
+        "n|col|public.fires.photoId",
+        "n|col|public.photos.id",
+        "e|uniqueness|public.photos.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "fires",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fires",
+        "name": "photoId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fires",
+        "name": "userId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fires",
+        "name": "createdAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fires",
+        "name": "fires_photoId_photos_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "photoId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "photos",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "fires",
+        "name": "fires_pkey",
+        "columns": [
+          "photoId",
+          "userId"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

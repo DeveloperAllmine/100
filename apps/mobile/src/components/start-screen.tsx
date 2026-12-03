@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, useAnimatedValue, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Accent, Palette, Spacing } from '@/constants/theme';
 
 import { Button } from './button';
 import { ThemedText } from './themed-text';
@@ -11,11 +11,20 @@ import { ThemedView } from './themed-view';
 
 const HOLD_MS = 1200;
 
-/** Challenge'ın ilk fotoğrafından önceki ekran: düğme basılı tutulunca sayfa renkle dolar, sonra ilk fotoğraf istenir. */
-export function StartScreen(props: { uploading: boolean; onPick: (source: 'camera' | 'library') => void; onBack: () => void }) {
+type Copy = { title: string; body: string; hold: string; pickTitle: string };
+
+/** Fotoğraftan önceki ekran: düğme basılı tutulunca sayfa renkle dolar, sonra fotoğraf istenir. Metinler verilmezse challenge'ın ilk fotoğrafı içindir. */
+export function StartScreen(props: { uploading: boolean; onPick: (source: 'camera' | 'library') => void; onBack: () => void; copy?: Partial<Copy> }) {
   const { t } = useTranslationOTA();
   const fill = useAnimatedValue(0);
   const [filled, setFilled] = useState(false);
+  const copy: Copy = {
+    title: t('home.start.title', {}, "Ready? Let's start"),
+    body: t('home.start.body', {}, 'One photo a day, for 100 days.'),
+    hold: t('home.start.hold', {}, 'Hold to start'),
+    pickTitle: t('home.start.pickTitle', {}, 'Now take your first photo'),
+    ...props.copy,
+  };
 
   const hold = () =>
     Animated.timing(fill, { toValue: 1, duration: HOLD_MS, useNativeDriver: false }).start(({ finished }) => {
@@ -28,9 +37,9 @@ export function StartScreen(props: { uploading: boolean; onPick: (source: 'camer
       <View style={[styles.fill, { backgroundColor: Accent }]}>
         <SafeAreaView style={styles.content}>
           <ThemedText type="subtitle" style={styles.onAccent}>
-            {t('home.start.pickTitle', {}, 'Now take your first photo')}
+            {copy.pickTitle}
           </ThemedText>
-          <Button title={t('home.source.camera')} onPress={() => props.onPick('camera')} loading={props.uploading} />
+          <Button variant="glass" title={t('home.source.camera')} onPress={() => props.onPick('camera')} loading={props.uploading} />
           <Pressable accessibilityRole="button" disabled={props.uploading} onPress={() => props.onPick('library')} style={styles.link}>
             <ThemedText style={styles.onAccent}>{t('home.source.library')}</ThemedText>
           </Pressable>
@@ -43,11 +52,12 @@ export function StartScreen(props: { uploading: boolean; onPick: (source: 'camer
     <ThemedView style={styles.fill}>
       <Animated.View style={[styles.rising, { backgroundColor: Accent, height: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
       <SafeAreaView style={styles.content}>
-        <ThemedText type="subtitle">{t('home.start.title', {}, "Ready? Let's start")}</ThemedText>
-        <ThemedText themeColor="textSecondary">{t('home.start.body', {}, 'One photo a day, for 100 days.')}</ThemedText>
+        <ThemedText type="subtitle">{copy.title}</ThemedText>
+        <ThemedText themeColor="textSecondary">{copy.body}</ThemedText>
         {/* Basılı tutamayan ekran okuyucu kullanıcıları için "activate" eylemi aynı işi yapar. */}
         <Button
-          title={t('home.start.hold', {}, 'Hold to start')}
+          variant="sky"
+          title={copy.hold}
           onPressIn={hold}
           onPressOut={release}
           accessibilityActions={[{ name: 'activate' }]}
@@ -67,6 +77,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   rising: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   content: { flex: 1, justifyContent: 'center', padding: Spacing.four, gap: Spacing.three },
-  onAccent: { color: '#ffffff', textAlign: 'center' },
+  onAccent: { color: Palette.onViolet, textAlign: 'center' },
   link: { alignSelf: 'center', padding: Spacing.two },
 });

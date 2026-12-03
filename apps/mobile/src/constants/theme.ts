@@ -1,26 +1,48 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * "100" tasarım sisteminin değerleri (https://claude.ai/artifact/FoGy3BaocotxmrZdyt4fiy).
+ * Uygulama yalnızca koyu temada: zemin koyu, renkler üstünde yanan ışıklar.
  */
 
 import { Platform } from 'react-native';
 
-export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-  },
+/** Tasarım sisteminin renk token'ları, adlarıyla. */
+export const Palette = {
+  bg: '#07070c',
+  surface: '#12121c',
+  surfaceRaised: '#1c1c2a',
+  line: '#2a2a3d',
+  ink: '#f7f5ff',
+  inkMuted: '#a3a1b8',
+  /** sky ve ink gibi açık dolguların üstündeki metin */
+  onBright: '#0b0b12',
+  /** Marka rengi: birincil buton, Başlat, gün kutusu. Üstündeki metin `onViolet`. */
+  violet: '#7c4dff',
+  onViolet: '#ffffff',
+  /** Koyu zeminde mor metin ve ikon (streak ateşi, sayılar); violet bu iş için fazla koyu. */
+  lavender: '#b49cff',
+  blue: '#3d7bff',
+  /** Katılma, ilerleme, seçili sekme, 100. gün */
+  sky: '#3dd6ff',
+  alert: '#ff6b6b',
+  glassFill: 'rgba(22, 22, 34, 0.62)',
+  glassStroke: 'rgba(255, 255, 255, 0.14)',
+  glassHighlight: 'rgba(255, 255, 255, 0.08)',
 } as const;
+
+/** Avatar halkası ve ilerleme çubuğu; gradyan yalnız bu ikisinde. */
+export const StreakGradient = (angle: string) => `linear-gradient(${angle}, ${Palette.violet}, ${Palette.blue}, ${Palette.sky})`;
+
+export const Radius = { sm: 10, md: 16, lg: 24, xl: 32, pill: 999 } as const;
+
+const dark = {
+  text: Palette.ink,
+  background: Palette.bg,
+  backgroundElement: Palette.surface,
+  backgroundSelected: Palette.surfaceRaised,
+  textSecondary: Palette.inkMuted,
+};
+
+export const Colors = { light: dark, dark } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
@@ -63,4 +85,4 @@ export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
 
 /** Tam sayfa kutlama ve başlama ekranlarının rengi */
-export const Accent = '#FF5A36';
+export const Accent = Palette.violet;

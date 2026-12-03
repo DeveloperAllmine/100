@@ -53,7 +53,12 @@
     "streakScreen": {
       "title": "{count} day streak!",
       "body": "Come back tomorrow to keep it going."
-    }
+    },
+    "tabs": {
+      "following": "Following",
+      "forYou": "For you"
+    },
+    "followingEmpty": "You don't follow anyone yet. Check out For you."
   },
   "feed": {
     "title": "Feed",
@@ -62,8 +67,16 @@
     "empty": "No photos yet. Check back soon.",
     "day": "Day {day}",
     "follow": "Follow",
-    "unfollow": "Unfollow",
-    "photoLabel": "Photo by {name}, day {day}"
+    "unfollow": "Following",
+    "photoLabel": "Photo by {name}, day {day}",
+    "join": "Join too",
+    "dayBadge": "DAY",
+    "percent": "{percent}% done",
+    "left": "{count} days to go",
+    "minutesAgo": "{count}m",
+    "hoursAgo": "{count}h",
+    "daysAgo": "{count}d",
+    "fire": "Fire, {count}"
   },
   "username": {
     "title": "Choose a username",
@@ -98,13 +111,21 @@
     "approve": "Approve",
     "decline": "Decline"
   },
+  "discover": {
+    "title": "Discover",
+    "subtitle": "New public challenges you can join",
+    "empty": "You're in every public challenge. Start your own with +."
+  },
   "search": {
     "title": "Search",
     "open": "Search",
     "placeholder": "People and challenges",
     "none": "Nothing found for \"{query}\".",
     "people": "People",
-    "challenges": "Challenges"
+    "challenges": "Challenges",
+    "recent": "Recent",
+    "clearRecent": "Clear all",
+    "removeRecent": "Remove {query}"
   },
   "profile": {
     "followsYou": "Follows you",
@@ -112,6 +133,28 @@
     "following": "Following",
     "challenges": "Challenges",
     "noChallenges": "Not in any challenge yet.",
-    "open": "Profile"
+    "open": "Profile",
+    "changePhoto": "Change profile photo",
+    "dayPill": "Day {day}",
+    "joined": "You joined",
+    "uploadedToday": "Done today"
+  },
+  "tabs": {
+    "home": "Home"
+  },
+  "today": {
+    "title": "Today",
+    "left": "{count} challenges left today",
+    "addFor": "Light it up · {title}",
+    "allDone": "All done for today. See you tomorrow!",
+    "day": "DAY",
+    "add": "Light it up",
+    "done": "Done today",
+    "close": "Done"
+  },
+  "checkin": {
+    "hold": "Hold to light it up",
+    "pickTitle": "Now show us today's photo",
+    "streak": "day streak"
   }
 }

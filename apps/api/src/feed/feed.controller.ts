@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Delete, Get, Param, Put, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Delete, Get, Param, ParseUUIDPipe, Put, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, UserId } from '../auth/auth.guard.js';
 import { ChallengeService } from '../challenge/challenge.service.js';
 import { FeedService } from './feed.service.js';
@@ -12,10 +12,11 @@ export class FeedController {
   ) {}
 
   @Get('feed')
-  feed(@UserId() userId: string, @Query('before') before?: string) {
+  feed(@UserId() userId: string, @Query('before') before?: string, @Query('tab') tab?: string) {
+    if (tab !== undefined && tab !== 'following' && tab !== 'foryou') throw new BadRequestException('Invalid tab');
     const cursor = before === undefined ? undefined : new Date(before);
     if (cursor && Number.isNaN(cursor.getTime())) throw new BadRequestException('Invalid before');
-    return this.feedService.feed(userId, cursor);
+    return this.feedService.feed(userId, cursor, tab);
   }
 
   @Get('users/suggested')
@@ -26,7 +27,7 @@ export class FeedController {
   /** `users/suggested`'dan sonra tanımlı olmalı; yoksa `suggested` kullanıcı kimliği sanılır. */
   @Get('users/:userId')
   async profile(@UserId() viewerId: string, @Param('userId') userId: string) {
-    const [profile, challenges] = await Promise.all([this.feedService.profile(viewerId, userId), this.challenges.ofUser(userId)]);
+    const [profile, challenges] = await Promise.all([this.feedService.profile(viewerId, userId), this.challenges.ofUser(userId, viewerId)]);
     return { profile, challenges };
   }
 
@@ -34,6 +35,16 @@ export class FeedController {
   async follow(@UserId() userId: string, @Param('userId') followeeId: string) {
     await this.feedService.follow(userId, followeeId);
     return { following: true };
+  }
+
+  @Put('photos/:photoId/fire')
+  fire(@UserId() userId: string, @Param('photoId', ParseUUIDPipe) photoId: string) {
+    return this.feedService.fire(userId, photoId, true);
+  }
+
+  @Delete('photos/:photoId/fire')
+  unfire(@UserId() userId: string, @Param('photoId', ParseUUIDPipe) photoId: string) {
+    return this.feedService.fire(userId, photoId, false);
   }
 
   @Delete('follows/:userId')

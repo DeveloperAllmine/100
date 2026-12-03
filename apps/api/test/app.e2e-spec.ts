@@ -132,9 +132,9 @@ describe('100 API (e2e)', () => {
     });
 
     it('sets the username in lowercase and lets it change', async () => {
-      await as('ada').put('/me/profile').send({ username: ' Ada_L ' }).expect(200, { profile: { userId: 'ada', username: 'ada_l' } });
+      await as('ada').put('/me/profile').send({ username: ' Ada_L ' }).expect(200, { profile: { userId: 'ada', username: 'ada_l', avatarUrl: null } });
       await as('ada').put('/me/profile').send({ username: 'ada' }).expect(200);
-      await as('ada').get('/me').expect(200, { profile: { userId: 'ada', username: 'ada' } });
+      await as('ada').get('/me').expect(200, { profile: { userId: 'ada', username: 'ada', avatarUrl: null } });
     });
 
     it('refuses invalid usernames', async () => {
@@ -147,6 +147,18 @@ describe('100 API (e2e)', () => {
       await as('grace').put('/me/profile').send({ username: 'ADA' }).expect(409);
       await as('grace').put('/me/profile').send({ username: 'grace' }).expect(200);
       await as('linus').put('/me/profile').send({ username: 'linus' }).expect(200);
+    });
+
+    it('sets a profile photo, only once a username is chosen, only images', async () => {
+      await as('nobody').put('/me/avatar').attach('photo', PNG, 'a.png').expect(404);
+      await as('ada').put('/me/avatar').attach('photo', Buffer.from('not an image'), 'a.png').expect(415);
+      const { body } = await as('ada').put('/me/avatar').attach('photo', PNG, 'a.png').expect(200);
+      await request(app.getHttpServer()).get(new URL(body.avatarUrl).pathname).expect(200);
+      // Yenisi konunca eskisi silinir.
+      const { body: next } = await as('ada').put('/me/avatar').attach('photo', PNG, 'b.png').expect(200);
+      await request(app.getHttpServer()).get(new URL(body.avatarUrl).pathname).expect(404);
+      const { body: me } = await as('ada').get('/me').expect(200);
+      expect(me.profile.avatarUrl).toBe(next.avatarUrl);
     });
   });
 
@@ -193,6 +205,17 @@ describe('100 API (e2e)', () => {
       expect(after.body.posts.every((post: { following: boolean }) => !post.following)).toBe(true);
     });
 
+    it('splits the feed into people you follow and people suggested to you', async () => {
+      await as('linus').put('/follows/ada').expect(200);
+      const following = await as('linus').get('/feed?tab=following').expect(200);
+      expect(following.body.posts.map((post: { userId: string }) => post.userId)).toEqual(['ada']);
+      expect(following.body.posts[0]).toMatchObject({ joined: false, avatarUrl: expect.stringContaining('http') });
+      const foryou = await as('linus').get('/feed?tab=foryou').expect(200);
+      expect(foryou.body.posts.map((post: { userId: string }) => post.userId)).toEqual(['grace']);
+      await as('linus').get('/feed?tab=popular').expect(400);
+      await as('linus').delete('/follows/ada').expect(200);
+    });
+
     it('refuses to follow yourself or someone who does not exist', async () => {
       await as('ada').put('/follows/ada').expect(400);
       await as('ada').put('/follows/nobody').expect(404);
@@ -201,6 +224,22 @@ describe('100 API (e2e)', () => {
       await as('ada').put('/follows/hopper').expect(404);
       const { body } = await as('ada').get('/feed').expect(200);
       expect(body.posts.map((post: { userId: string }) => post.userId)).not.toContain('hopper');
+    });
+
+    it('lets you fire a photo once and take it back, and shows the count in the feed', async () => {
+      const { body } = await as('linus').get('/feed').expect(200);
+      const photo = body.posts[0];
+      expect(photo).toMatchObject({ fireCount: 0, fired: false });
+      await request(app.getHttpServer()).put(`/photos/${photo.id}/fire`).expect(401);
+      await as('linus').put(`/photos/${photo.id}/fire`).expect(200, { fired: true, fireCount: 1 });
+      await as('linus').put(`/photos/${photo.id}/fire`).expect(200, { fired: true, fireCount: 1 });
+      await as('ada').put(`/photos/${photo.id}/fire`).expect(200, { fired: true, fireCount: 2 });
+      const { body: after } = await as('linus').get('/feed').expect(200);
+      expect(after.posts[0]).toMatchObject({ id: photo.id, fireCount: 2, fired: true });
+      await as('linus').delete(`/photos/${photo.id}/fire`).expect(200, { fired: false, fireCount: 1 });
+      await as('linus').put('/photos/00000000-0000-4000-8000-000000000000/fire').expect(404);
+      await as('linus').put('/photos/not-a-uuid/fire').expect(400);
+      await as('ada').delete(`/photos/${photo.id}/fire`).expect(200);
     });
 
     it('pages with before', async () => {
@@ -270,6 +309,9 @@ describe('100 API (e2e)', () => {
       expect(outsider.body.posts.map((post: { challengeId: string }) => post.challengeId)).not.toContain(id);
       const member = await as('knuth').get('/feed').expect(200);
       expect(member.body.posts).toContainEqual(expect.objectContaining({ userId: 'hamilton', challengeId: id }));
+      const secret = member.body.posts.find((post: { challengeId: string }) => post.challengeId === id);
+      await as('lamport').put(`/photos/${secret.id}/fire`).expect(404);
+      await as('knuth').put(`/photos/${secret.id}/fire`).expect(200, { fired: true, fireCount: 1 });
     });
   });
 
@@ -289,7 +331,7 @@ describe('100 API (e2e)', () => {
 
     it('says whether you follow them', async () => {
       const { body } = await as('lamport').get('/search?q=ham').expect(200);
-      expect(body.users).toEqual([{ userId: 'hamilton', name: 'hamilton', following: true }]);
+      expect(body.users).toEqual([{ userId: 'hamilton', name: 'hamilton', avatarUrl: null, following: true }]);
     });
 
     it('takes % and _ literally', async () => {
@@ -305,6 +347,11 @@ describe('100 API (e2e)', () => {
       const { body: secret } = await as('linus').get('/search?q=secret').expect(200);
       expect(secret.challenges).toEqual([]);
     });
+
+    it('finds public challenges by description too', async () => {
+      const { body } = await as('linus').get('/search?q=every%20WALK').expect(200);
+      expect(body.challenges).toEqual([expect.objectContaining({ title: 'Morning walks' })]);
+    });
   });
 
   describe('profiles', () => {
@@ -317,9 +364,10 @@ describe('100 API (e2e)', () => {
 
     it('shows counts, whether you follow each other, and the challenges the person is in', async () => {
       const { body } = await as('lamport').get('/users/hamilton').expect(200);
-      expect(body.profile).toEqual({ userId: 'hamilton', name: 'hamilton', followerCount: 2, followingCount: 0, following: true, followsYou: false });
+      expect(body.profile).toEqual({ userId: 'hamilton', name: 'hamilton', avatarUrl: null, followerCount: 2, followingCount: 0, following: true, followsYou: false });
       expect(body.challenges).toEqual([expect.objectContaining({ title: 'Secret garden', visibility: 'private', memberCount: 2 })]);
       expect(body.challenges[0]).not.toHaveProperty('progress');
+      expect(body.challenges[0]).toMatchObject({ dayNumber: 1, joined: false });
 
       await as('hamilton').put('/follows/lamport').expect(200);
       const { body: after } = await as('lamport').get('/users/hamilton').expect(200);
@@ -329,6 +377,13 @@ describe('100 API (e2e)', () => {
     it('shows your own profile without follow state', async () => {
       const { body } = await as('knuth').get('/users/knuth').expect(200);
       expect(body.profile).toMatchObject({ following: false, followsYou: false, followingCount: 1 });
+      expect(body.challenges.map((challenge: { title: string }) => challenge.title)).toEqual(['Secret garden']);
+      expect(body.challenges[0].joined).toBe(true);
+    });
+
+    it('leaves out challenges the person has not posted a photo in yet', async () => {
+      await as('knuth').post('/challenges').send({ title: 'Not started', timezone: 'UTC' }).expect(201);
+      const { body } = await as('knuth').get('/users/knuth').expect(200);
       expect(body.challenges.map((challenge: { title: string }) => challenge.title)).toEqual(['Secret garden']);
     });
   });
