@@ -23,7 +23,7 @@ let launchChecked = false;
 export default function HomeScreen() {
   const { t } = useTranslationOTA();
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<FeedTab>('following');
+  const [tab, setTab] = useState<FeedTab>('foryou');
   const [headerHeight, setHeaderHeight] = useState(0);
   const [mine, setMine] = useState<Mine>([]);
 
@@ -54,7 +54,13 @@ export default function HomeScreen() {
     <View style={styles.fill}>
       {(['following', 'foryou'] as const).map((key) => (
         // İki akış da açık kalır: sekme değişince kaydırma yeri kaybolmaz.
-        <View key={key} style={[styles.fill, key !== tab && styles.hidden]}>
+        // Gizli akış display:none değil saydam: yeniden yerleşim sekme animasyonunu dondurmasın.
+        <View
+          key={key}
+          style={[StyleSheet.absoluteFill, styles.fill, key !== tab && styles.hidden]}
+          pointerEvents={key === tab ? 'auto' : 'none'}
+          accessibilityElementsHidden={key !== tab}
+          importantForAccessibility={key === tab ? 'auto' : 'no-hide-descendants'}>
           <FeedList
             tab={key}
             active={key === tab}
@@ -85,8 +91,8 @@ export default function HomeScreen() {
           value={tab}
           onChange={setTab}
           options={[
-            ['following', t('home.tabs.following', {}, 'Following')],
             ['foryou', t('home.tabs.forYou', {}, 'For you')],
+            ['following', t('home.tabs.following', {}, 'Following')],
           ]}
         />
       </Bar>
@@ -253,7 +259,7 @@ function FeedList({ tab, top, active, onEmptyAction }: { tab: FeedTab; top: numb
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: Palette.bg },
-  hidden: { display: 'none' },
+  hidden: { opacity: 0 },
   center: { alignItems: 'center', justifyContent: 'center', gap: Spacing.three, padding: Spacing.four },
   list: { paddingHorizontal: Spacing.three, paddingBottom: TAB_BAR_HEIGHT + Spacing.six, gap: Spacing.four, flexGrow: 1 },
   empty: { alignItems: 'center', gap: Spacing.three, marginTop: Spacing.five },
