@@ -1,20 +1,17 @@
 import { useFocusEffect } from 'expo-router';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { TAB_BAR_HEIGHT } from '@/components/glass-tab-bar';
 import { ThemedText } from '@/components/themed-text';
 import { ChallengeCard, type Card } from '@/components/user-profile';
 import { Palette, Spacing } from '@/constants/theme';
 import { joinChallenge, listChallenges } from '@/lib/api';
 
-/** Katılabileceğin yeni public challenge'lar, yeni olan önce. */
-export default function DiscoverScreen() {
+/** Katılabileceğin yeni public challenge'lar, yeni olan önce. Keşfet'te arama boşken görünür. */
+export function DiscoverList() {
   const { t } = useTranslationOTA();
-  const insets = useSafeAreaInsets();
   /** undefined = yükleniyor */
   const [cards, setCards] = useState<Card[] | undefined>(undefined);
   const [failed, setFailed] = useState(false);
@@ -53,23 +50,10 @@ export default function DiscoverScreen() {
   };
 
   return (
-    <FlatList
-      style={styles.fill}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.three }]}
-      data={cards ?? []}
-      keyExtractor={(card) => card.id}
-      renderItem={({ item }) => <ChallengeCard card={item} busy={busy === item.id} onJoin={() => void join(item)} />}
-      ListHeaderComponent={
-        <View style={styles.head}>
-          <ThemedText type="subtitle" accessibilityRole="header">
-            {t('discover.title', {}, 'Discover')}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {t('discover.subtitle', {}, 'New public challenges you can join')}
-          </ThemedText>
-        </View>
-      }
-      ListEmptyComponent={
+    <>
+      <ThemedText type="smallBold">{t('discover.subtitle', {}, 'New public challenges you can join')}</ThemedText>
+      {cards?.map((item) => <ChallengeCard key={item.id} card={item} busy={busy === item.id} onJoin={() => void join(item)} />)}
+      {cards?.length ? null : (
         <View style={styles.empty}>
           {failed ? (
             <>
@@ -84,15 +68,12 @@ export default function DiscoverScreen() {
             </ThemedText>
           )}
         </View>
-      }
-    />
+      )}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: Palette.bg },
-  content: { padding: Spacing.three, paddingBottom: TAB_BAR_HEIGHT + Spacing.six, gap: Spacing.three },
-  head: { gap: Spacing.one, marginBottom: Spacing.one },
   empty: { alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.six },
   center: { textAlign: 'center' },
 });

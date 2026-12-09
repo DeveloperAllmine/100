@@ -60,9 +60,8 @@ export default function RootLayout() {
               <Stack.Protected guard={user !== null && !needsUsername}>
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="user/[id]" />
+                <Stack.Screen name="user/follows" />
                 <Stack.Screen name="challenge/[id]" />
-                <Stack.Screen name="challenge/new" options={{ presentation: 'modal' }} />
-                <Stack.Screen name="today" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="checkin/[id]" options={{ presentation: 'fullScreenModal' }} />
               </Stack.Protected>
               <Stack.Protected guard={user !== null && !!needsUsername}>

@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, TextFont } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { auth } from '@/lib/auth';
 import { AuthError } from '@/lib/multi-auth';
@@ -128,6 +128,6 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { flex: 1, justifyContent: 'center', padding: Spacing.four, gap: Spacing.three },
-  input: { minHeight: 52, borderRadius: 16, paddingHorizontal: Spacing.three, fontSize: 16 },
+  input: { minHeight: 52, borderRadius: 16, paddingHorizontal: Spacing.three, fontSize: 16, fontFamily: TextFont },
   error: { color: '#D93025' },
 });

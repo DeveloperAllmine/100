@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from 'react-native';
 
-import { Palette, Radius, Spacing } from '@/constants/theme';
+import { Palette, Radius, Spacing, text } from '@/constants/theme';
 
 import { ThemedText } from './themed-text';
 
@@ -52,6 +52,6 @@ export function Button({
 const styles = StyleSheet.create({
   button: { minHeight: 52, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.four },
   compact: { minHeight: 44, paddingHorizontal: 18 },
-  label: { fontSize: 15, fontWeight: 700 },
+  label: { fontWeight: 700, ...text(15) },
   disabled: { backgroundColor: Palette.surfaceRaised, boxShadow: 'none' },
 });

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -5,14 +6,17 @@ import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Palette, Radius, Spacing } from '@/constants/theme';
-import { getUser, joinChallenge, listChallenges, setAvatar, setFollowing } from '@/lib/api';
+import { display, Palette, Radius, Spacing, text } from '@/constants/theme';
+import { getMyComments, getUser, joinChallenge, listChallenges, setAvatar, setFollowing, type MyComment } from '@/lib/api';
 import { auth, useUser } from '@/lib/auth';
 
 import { Avatar } from './avatar';
 import { Button } from './button';
+import { CommentsSheet } from './comments-sheet';
 import { TAB_BAR_HEIGHT } from './glass-tab-bar';
+import { Segment } from './segment';
 import { StreakBar } from './streak-bar';
+import { timeAgo } from './streak-post';
 import { ThemedText } from './themed-text';
 
 type Data = Awaited<ReturnType<typeof getUser>>;
@@ -35,13 +39,19 @@ export function UserProfile({ id }: { id: string }) {
   const [data, setData] = useState<(Data & { challenges: Card[] }) | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  /** Yalnızca kendi profilinde: başkalarına yazdığın yorumlar */
+  const [comments, setComments] = useState<MyComment[]>([]);
+  const [tab, setTab] = useState<'challenges' | 'comments'>('challenges');
+  /** Yorumları açık olan fotoğraf */
+  const [thread, setThread] = useState<string | null>(null);
 
   // Kendi profilinde challenge'lar senin ilerlemenle gelir: gün, seri ve bugün yüklenip yüklenmediği.
   const load = useCallback(
     () =>
-      Promise.all([getUser(id), own ? listChallenges() : null]).then(
-        ([result, lists]) => {
+      Promise.all([getUser(id), own ? listChallenges() : null, own ? getMyComments() : []]).then(
+        ([result, lists, mine]) => {
           setFailed(false);
+          setComments(mine);
           setData(
             lists
               ? {
@@ -178,17 +188,26 @@ export function UserProfile({ id }: { id: string }) {
       </View>
 
       <View style={styles.stats}>
-        {[
-          [challenges.length, t('profile.challenges', {}, 'Challenges')],
-          [profile.followerCount, t('profile.followers', {}, 'Followers')],
-          [profile.followingCount, t('profile.following', {}, 'Following')],
-        ].map(([count, label]) => (
-          <View key={label} style={styles.stat} accessible accessibilityLabel={`${count} ${label}`}>
+        {(
+          [
+            [challenges.length, t('profile.challenges', {}, 'Challenges'), undefined],
+            [profile.followerCount, t('profile.followers', {}, 'Followers'), 'followers'],
+            [profile.followingCount, t('profile.following', {}, 'Following'), 'following'],
+          ] as const
+        ).map(([count, label, kind]) => (
+          // Takipçi ve takip sayıları listeyi açar.
+          <Pressable
+            key={label}
+            style={styles.stat}
+            disabled={!kind}
+            accessibilityRole={kind ? 'button' : undefined}
+            accessibilityLabel={`${count} ${label}`}
+            onPress={() => kind && router.push({ pathname: '/user/follows', params: { id, kind } })}>
             <Text style={styles.statCount}>{count}</Text>
             <ThemedText type="small" themeColor="textSecondary">
               {label}
             </ThemedText>
-          </View>
+          </Pressable>
         ))}
       </View>
 
@@ -201,14 +220,49 @@ export function UserProfile({ id }: { id: string }) {
         />
       )}
 
-      {challenges.length === 0 ? (
-        <ThemedText themeColor="textSecondary" style={styles.none}>
-          {t('profile.noChallenges', {}, 'Not in any challenge yet.')}
-        </ThemedText>
+      {own ? (
+        <Segment
+          value={tab}
+          onChange={setTab}
+          options={[
+            ['challenges', t('profile.challenges', {}, 'Challenges')],
+            ['comments', t('profile.comments', {}, 'Comments')],
+          ]}
+        />
       ) : null}
-      {challenges.map((card) => (
-        <ChallengeCard key={card.id} card={card} busy={busy === card.id} onJoin={() => void join(card)} />
-      ))}
+
+      {tab === 'comments' ? (
+        <>
+          {comments.length === 0 ? (
+            <ThemedText themeColor="textSecondary" style={styles.none}>
+              {t('profile.noComments', {}, "You haven't commented on anyone's photo yet.")}
+            </ThemedText>
+          ) : null}
+          {comments.map((comment) => (
+            <Pressable key={comment.id} accessibilityRole="button" onPress={() => setThread(comment.photoId)} style={[styles.card, styles.cardRow]}>
+              <Image source={comment.photoUrl} style={styles.thumb} contentFit="cover" />
+              <View style={styles.fillRow}>
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                  @{comment.ownerName} · {comment.challengeTitle} · {timeAgo(comment.createdAt, t)}
+                </ThemedText>
+                <ThemedText numberOfLines={4}>{comment.body}</ThemedText>
+              </View>
+            </Pressable>
+          ))}
+          <CommentsSheet photoId={thread} onClose={() => setThread(null)} onAdded={() => void load()} />
+        </>
+      ) : (
+        <>
+          {challenges.length === 0 ? (
+            <ThemedText themeColor="textSecondary" style={styles.none}>
+              {t('profile.noChallenges', {}, 'Not in any challenge yet.')}
+            </ThemedText>
+          ) : null}
+          {challenges.map((card) => (
+            <ChallengeCard key={card.id} card={card} busy={busy === card.id} onJoin={() => void join(card)} />
+          ))}
+        </>
+      )}
 
       {own ? (
         <Pressable accessibilityRole="button" onPress={() => void auth.logout()} style={styles.signOut}>
@@ -313,19 +367,20 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Palette.violet,
   },
-  pillText: { color: Palette.onViolet, fontSize: 13, fontWeight: 800, fontFamily: Fonts.rounded },
+  pillText: { color: Palette.onViolet, fontWeight: 800, ...display(13) },
   name: { fontSize: 20, lineHeight: 26, fontWeight: 700, marginTop: Spacing.one },
   stats: { flexDirection: 'row', paddingVertical: Spacing.three, borderTopWidth: 1, borderBottomWidth: 1, borderColor: Palette.line },
   stat: { flex: 1, alignItems: 'center' },
-  statCount: { color: Palette.ink, fontSize: 28, lineHeight: 32, fontWeight: 800, fontFamily: Fonts.rounded },
+  statCount: { color: Palette.ink, lineHeight: 32, fontWeight: 800, ...display(28) },
   none: { textAlign: 'center', marginTop: Spacing.three },
   card: { backgroundColor: Palette.surface, borderWidth: 1, borderColor: Palette.line, borderRadius: Radius.lg, padding: Spacing.three, gap: Spacing.three },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  thumb: { width: 56, height: 70, borderRadius: Radius.md, backgroundColor: Palette.surfaceRaised },
   cardTitle: { fontSize: 18, lineHeight: 24, fontWeight: 700 },
   day: { width: 64, height: 64, borderRadius: Radius.md, backgroundColor: Palette.violet, alignItems: 'center', justifyContent: 'center' },
-  dayLabel: { color: Palette.onViolet, fontSize: 10, fontWeight: 800, letterSpacing: 0.8 },
-  dayNumber: { color: Palette.onViolet, fontSize: 26, lineHeight: 28, fontWeight: 900, fontFamily: Fonts.rounded },
+  dayLabel: { color: Palette.onViolet, fontWeight: 800, letterSpacing: 0.8, ...text(10) },
+  dayNumber: { color: Palette.onViolet, lineHeight: 28, fontWeight: 900, ...display(26) },
   joined: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  joinedText: { color: Palette.sky, fontSize: 13, fontWeight: 700 },
+  joinedText: { color: Palette.sky, fontWeight: 700, ...text(13) },
   signOut: { alignSelf: 'center', padding: Spacing.two },
 });

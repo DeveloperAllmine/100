@@ -6,7 +6,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
-import { Fonts, Palette, Radius, Spacing } from '@/constants/theme';
+import { display, Palette, Radius, Spacing, text } from '@/constants/theme';
 import type { FeedPost } from '@/lib/api';
 
 import { Avatar } from './avatar';
@@ -23,6 +23,7 @@ export const StreakPost = memo(function StreakPost({
   onFollow,
   onJoin,
   onFire,
+  onComment,
 }: {
   post: FeedPost;
   /** Bu kişiyle ilgili istek sürüyor (takip ya da katılma) */
@@ -30,6 +31,7 @@ export const StreakPost = memo(function StreakPost({
   onFollow: (post: FeedPost) => void;
   onJoin: (post: FeedPost) => void;
   onFire: (post: FeedPost) => void;
+  onComment: (post: FeedPost) => void;
 }) {
   const { t } = useTranslationOTA();
   const openUser = () => router.push({ pathname: '/user/[id]', params: { id: post.userId } });
@@ -74,7 +76,18 @@ export const StreakPost = memo(function StreakPost({
         </View>
       </Pressable>
 
-      <FireButton post={post} onFire={onFire} />
+      <View style={styles.reactions}>
+        <FireButton post={post} onFire={onFire} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('feed.comment', { count: post.commentCount }, `Comments, ${post.commentCount}`)}
+          onPress={() => onComment(post)}
+          hitSlop={8}
+          style={styles.fire}>
+          <SymbolView name="bubble.left" size={24} tintColor={Palette.ink} />
+          {post.commentCount ? <Text style={styles.fireCount}>{post.commentCount}</Text> : null}
+        </Pressable>
+      </View>
 
       <View style={styles.progress}>
         <StreakBar day={post.dayNumber} total={TOTAL_DAYS} />
@@ -123,7 +136,7 @@ function FireButton({ post, onFire }: { post: FeedPost; onFire: (post: FeedPost)
 }
 
 /** "2 sa", "3 g" gibi kısa süre; saat dilimi önemsiz. */
-function timeAgo(iso: string, t: ReturnType<typeof useTranslationOTA>['t']) {
+export function timeAgo(iso: string, t: ReturnType<typeof useTranslationOTA>['t']) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
   if (minutes < 60) return t('feed.minutesAgo', { count: minutes }, `${minutes}m`);
   if (minutes < 60 * 24) return t('feed.hoursAgo', { count: Math.round(minutes / 60) }, `${Math.round(minutes / 60)}h`);
@@ -135,7 +148,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three },
   who: { flex: 1 },
   nick: { fontSize: 16, lineHeight: 21, fontWeight: 600 },
-  follow: { color: Palette.sky, fontSize: 14, fontWeight: 700 },
+  follow: { color: Palette.sky, fontWeight: 700, ...text(14) },
   photo: { width: '100%', aspectRatio: 4 / 5, backgroundColor: Palette.surfaceRaised },
   badge: {
     position: 'absolute',
@@ -152,11 +165,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.glassStroke,
   },
-  badgeLabel: { color: Palette.ink, fontSize: 11, fontWeight: 800, letterSpacing: 0.9 },
-  badgeDay: { color: Palette.ink, fontSize: 28, lineHeight: 32, fontWeight: 800, fontFamily: Fonts.rounded, letterSpacing: -0.5 },
-  badgeTotal: { color: Palette.inkMuted, fontSize: 14, fontWeight: 700, fontFamily: Fonts.rounded },
-  fire: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: Spacing.three, paddingTop: Spacing.three },
-  fireCount: { color: Palette.ink, fontSize: 15, fontWeight: 700, fontFamily: Fonts.rounded },
+  badgeLabel: { color: Palette.ink, fontWeight: 800, letterSpacing: 0.9, ...text(11) },
+  badgeDay: { color: Palette.ink, lineHeight: 32, fontWeight: 800, letterSpacing: -0.5, ...display(28) },
+  badgeTotal: { color: Palette.inkMuted, fontWeight: 700, ...display(14) },
+  reactions: { flexDirection: 'row', gap: Spacing.four, paddingHorizontal: Spacing.three, paddingTop: Spacing.three },
+  fire: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  fireCount: { color: Palette.ink, fontWeight: 700, ...display(15) },
   progress: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two, gap: Spacing.one },
   meta: { flexDirection: 'row', justifyContent: 'space-between' },
   actions: { paddingHorizontal: Spacing.three, paddingTop: Spacing.three, alignItems: 'flex-end' },

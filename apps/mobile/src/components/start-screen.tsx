@@ -43,6 +43,11 @@ export function StartScreen(props: { uploading: boolean; onPick: (source: 'camer
           <Pressable accessibilityRole="button" disabled={props.uploading} onPress={() => props.onPick('library')} style={styles.link}>
             <ThemedText style={styles.onAccent}>{t('home.source.library')}</ThemedText>
           </Pressable>
+          <Pressable accessibilityRole="button" disabled={props.uploading} onPress={props.onBack} style={styles.link}>
+            <ThemedText type="link" style={styles.onAccent}>
+              {t('common.back', {}, 'Back')}
+            </ThemedText>
+          </Pressable>
         </SafeAreaView>
       </View>
     );

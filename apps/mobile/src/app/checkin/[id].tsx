@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { StartScreen } from '@/components/start-screen';
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, Palette, Spacing } from '@/constants/theme';
+import { display, Palette, Spacing } from '@/constants/theme';
 import { getChallenge, uploadPhoto, type Challenge } from '@/lib/api';
 import { pickPhoto, type PhotoSource } from '@/lib/photo';
 
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: Palette.bg },
   center: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   stage: { height: 180, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  number: { position: 'absolute', fontSize: 140, fontWeight: 900, fontFamily: Fonts.rounded, letterSpacing: -4 },
+  number: { position: 'absolute', fontWeight: 900, letterSpacing: -4, ...display(140) },
   old: { color: Palette.line },
   new: { color: Palette.lavender, textShadowColor: 'rgba(124, 77, 255, 0.8)', textShadowRadius: 30 },
   after: { alignSelf: 'stretch', alignItems: 'center', gap: Spacing.three },

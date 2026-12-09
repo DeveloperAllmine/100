@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { File } from 'expo-file-system';
 
 import { auth } from './auth';
@@ -40,8 +41,21 @@ const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const send = (path: string, body: object) => auth.fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 /** Katıldığın challenge'lar ve katılabileceğin yeniler */
-export const listChallenges = async () =>
-  json<{ mine: (ChallengeCard & { progress: Progress })[]; discover: (ChallengeCard & { requested: boolean })[] }>(await auth.fetch('/challenges'));
+export const listChallenges = async () => {
+  const lists = await json<{ mine: (ChallengeCard & { progress: Progress })[]; discover: (ChallengeCard & { requested: boolean })[] }>(await auth.fetch('/challenges'));
+  dueCount = dueToday(lists.mine).length;
+  dueListeners.forEach((listener) => listener());
+  return lists;
+};
+
+let dueCount: number | undefined;
+const dueListeners = new Set<() => void>();
+const subscribeDue = (listener: () => void) => {
+  dueListeners.add(listener);
+  return () => void dueListeners.delete(listener);
+};
+/** Bugün kalan challenge sayısı, son `listChallenges` yanıtından; ekranlar odaklanınca listeyi yenilediği için güncel kalır. undefined = henüz yüklenmedi */
+export const useDueCount = () => useSyncExternalStore(subscribeDue, () => dueCount);
 
 /** Bugün fotoğrafı henüz yüklenmemiş, sürmekte olan challenge'lar */
 export const dueToday = <C extends { progress: Progress }>(mine: C[]) => mine.filter(({ progress }) => !progress.finished && !progress.uploadedToday);
@@ -90,7 +104,24 @@ export type FeedPost = {
   fireCount: number;
   /** Sen alev attın */
   fired: boolean;
+  commentCount: number;
 };
+
+export type Comment = { id: string; userId: string; name: string; avatarUrl: string | null; body: string; createdAt: string };
+
+/** API'deki sınırın aynısı */
+export const COMMENT_MAX = 500;
+
+/** Fotoğrafın yorumları, eski olan önce */
+export const getComments = async (photoId: string) => (await json<{ comments: Comment[] }>(await auth.fetch(`/photos/${encodeURIComponent(photoId)}/comments`))).comments;
+
+export const addComment = async (photoId: string, body: string) =>
+  (await json<{ comment: Comment }>(await send(`/photos/${encodeURIComponent(photoId)}/comments`, { body }))).comment;
+
+export type MyComment = { id: string; photoId: string; body: string; createdAt: string; photoUrl: string; ownerName: string; challengeTitle: string };
+
+/** Başkalarının fotoğraflarına yazdığın yorumlar, yeni olan önce */
+export const getMyComments = async () => (await json<{ comments: MyComment[] }>(await auth.fetch('/me/comments'))).comments;
 
 export type FeedTab = 'following' | 'foryou';
 
@@ -159,6 +190,10 @@ export type UserProfile = {
   /** O seni takip ediyor */
   followsYou: boolean;
 };
+
+/** Kişinin takipçileri ya da takip ettikleri */
+export const getFollows = async (userId: string, kind: 'followers' | 'following') =>
+  (await json<{ users: Omit<UserResult, 'following'>[] }>(await auth.fetch(`/users/${encodeURIComponent(userId)}/${kind}`))).users;
 
 /** Kişinin profili ve üyesi olduğu challenge'lar */
 export const getUser = async (userId: string) =>

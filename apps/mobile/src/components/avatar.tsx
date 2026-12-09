@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
-import { Fonts, Palette, StreakGradient } from '@/constants/theme';
+import { display, Palette, StreakGradient } from '@/constants/theme';
 
 /**
  * Streak halkalı profil fotoğrafı. Fotoğraf yoksa adın baş harfi.
@@ -35,7 +35,7 @@ export function Avatar({ name, url, size, breathing }: { name: string; url?: str
         {url ? (
           <Image source={url} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
         ) : (
-          <Text style={[styles.initial, { fontSize: inner * 0.42 }]}>{name.slice(0, 1).toUpperCase()}</Text>
+          <Text style={[styles.initial, display(inner * 0.42)]}>{name.slice(0, 1).toUpperCase()}</Text>
         )}
       </View>
     </View>
@@ -44,5 +44,5 @@ export function Avatar({ name, url, size, breathing }: { name: string; url?: str
 
 const styles = StyleSheet.create({
   inner: { backgroundColor: Palette.surfaceRaised, borderColor: Palette.bg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  initial: { color: Palette.ink, fontWeight: 900, fontFamily: Fonts.rounded },
+  initial: { color: Palette.ink, fontWeight: 900 },
 });

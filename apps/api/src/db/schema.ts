@@ -1,4 +1,4 @@
-import { date, foreignKey, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { date, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 /** Birinin kurduğu challenge; başkaları katılır. Her üye kendi 1. gününden başlar. */
 export const challenges = pgTable('challenges', {
@@ -81,4 +81,20 @@ export const fires = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.photoId, t.userId] })],
+);
+
+/** Bir fotoğrafa yazılan yorum. */
+export const comments = pgTable(
+  'comments',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    photoId: uuid()
+      .notNull()
+      .references(() => photos.id, { onDelete: 'cascade' }),
+    /** Yorumu yazan kişinin Multi Auth kimliği */
+    userId: text().notNull(),
+    body: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.photoId), index().on(t.userId)],
 );

@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } fro
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { DiscoverList } from '@/components/discover-list';
 import { TAB_BAR_HEIGHT } from '@/components/glass-tab-bar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -103,11 +104,10 @@ export default function SearchScreen() {
     <ThemedView style={styles.fill}>
       <Stack.Screen
         options={{
-          title: t('search.title', {}, 'Search'),
+          title: t('discover.title', {}, 'Discover'),
           headerSearchBarOptions: {
             placeholder: t('search.placeholder', {}, 'People and challenges'),
             autoCapitalize: 'none',
-            autoFocus: true,
             hideWhenScrolling: false,
             // iOS 26 aramayı alt araç çubuğuna koyar; orası kendi alt menümüzün arkasında kalır.
             placement: 'stacked',
@@ -151,6 +151,7 @@ export default function SearchScreen() {
             ))}
           </>
         ) : null}
+        {!trimmed ? <DiscoverList /> : null}
         {failed ? <ThemedText themeColor="textSecondary">{t('common.error')}</ThemedText> : null}
         {loading && !data ? <ActivityIndicator /> : null}
         {data && !data.users.length && !data.challenges.length && !loading ? (

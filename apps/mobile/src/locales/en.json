@@ -76,7 +76,8 @@
     "minutesAgo": "{count}m",
     "hoursAgo": "{count}h",
     "daysAgo": "{count}d",
-    "fire": "Fire, {count}"
+    "fire": "Fire, {count}",
+    "comment": "Comments, {count}"
   },
   "username": {
     "title": "Choose a username",
@@ -131,13 +132,17 @@
     "followsYou": "Follows you",
     "followers": "Followers",
     "following": "Following",
+    "noFollowers": "No followers yet.",
+    "noFollowing": "Not following anyone yet.",
     "challenges": "Challenges",
     "noChallenges": "Not in any challenge yet.",
     "open": "Profile",
     "changePhoto": "Change profile photo",
     "dayPill": "Day {day}",
     "joined": "You joined",
-    "uploadedToday": "Done today"
+    "uploadedToday": "Done today",
+    "comments": "Comments",
+    "noComments": "You haven't commented on anyone's photo yet."
   },
   "tabs": {
     "home": "Home"
@@ -156,5 +161,12 @@
     "hold": "Hold to light it up",
     "pickTitle": "Now show us today's photo",
     "streak": "day streak"
+  },
+  "comments": {
+    "title": "Comments",
+    "empty": "No comments yet. Say something.",
+    "placeholder": "Add a comment",
+    "send": "Send",
+    "close": "Close"
   }
 }

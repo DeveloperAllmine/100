@@ -71,6 +71,24 @@ export const Fonts = Platform.select({
   },
 });
 
+// The app's typeface. 'rounded' is the original look: rounded numbers and brand, system font for everything else.
+// The others restyle all text: 'serif' (New York), 'sans' (SF Pro), 'mono' (SF Mono), 'slab' (Rockwell), 'geometric' (Avenir Next).
+// shortcut: slab and geometric are iOS built-ins, Android falls back to its default font; bundle the font file with expo-font if one of them wins.
+const DISPLAY_VARIANT = 'rounded' as 'serif' | 'sans' | 'rounded' | 'mono' | 'slab' | 'geometric';
+const DisplayFont = { ...Fonts, slab: 'Rockwell', geometric: 'Avenir Next' }[DISPLAY_VARIANT];
+/** Font for everything that is not a number or the brand. */
+export const TextFont = DISPLAY_VARIANT === 'rounded' ? Fonts.sans : DisplayFont;
+// Rockwell draws above its line box and iOS clips it, so it gets headroom.
+const styleFor = (fontFamily: string) => (fontSize: number) => ({
+  fontFamily,
+  fontSize,
+  ...(DISPLAY_VARIANT === 'slab' && { paddingTop: Math.ceil(fontSize * 0.2) }),
+});
+/** Numbers and brand. */
+export const display = styleFor(DisplayFont);
+/** Headings, buttons and labels. */
+export const text = styleFor(TextFont);
+
 export const Spacing = {
   half: 2,
   one: 4,

@@ -242,6 +242,27 @@ describe('100 API (e2e)', () => {
       await as('ada').delete(`/photos/${photo.id}/fire`).expect(200);
     });
 
+    it('takes comments on a photo, counts them in the feed and lists yours on others\' photos', async () => {
+      const { body } = await as('linus').get('/feed').expect(200);
+      const photo = body.posts[0];
+      expect(photo.commentCount).toBe(0);
+      await request(app.getHttpServer()).post(`/photos/${photo.id}/comments`).send({ body: 'hi' }).expect(401);
+      for (const bad of ['  ', 'a'.repeat(501), 42, undefined]) await as('linus').post(`/photos/${photo.id}/comments`).send({ body: bad }).expect(400);
+      await as('linus').post('/photos/00000000-0000-4000-8000-000000000000/comments').send({ body: 'hi' }).expect(404);
+      const { body: made } = await as('linus').post(`/photos/${photo.id}/comments`).send({ body: ' Keep going! ' }).expect(201);
+      expect(made.comment).toMatchObject({ userId: 'linus', name: 'linus', body: 'Keep going!' });
+      // Fotoğrafın sahibi kendi fotoğrafına yazar: kendi "yorumlarım" listesine girmez.
+      await as(photo.userId).post(`/photos/${photo.id}/comments`).send({ body: 'Thanks' }).expect(201);
+      const { body: thread } = await as('ada').get(`/photos/${photo.id}/comments`).expect(200);
+      expect(thread.comments.map((comment: { body: string }) => comment.body)).toEqual(['Keep going!', 'Thanks']);
+      const { body: after } = await as('linus').get('/feed').expect(200);
+      expect(after.posts[0]).toMatchObject({ id: photo.id, commentCount: 2 });
+      const { body: mine } = await as('linus').get('/me/comments').expect(200);
+      expect(mine.comments).toEqual([expect.objectContaining({ id: made.comment.id, photoId: photo.id, body: 'Keep going!', ownerName: photo.name, challengeTitle: photo.challengeTitle })]);
+      expect(mine.comments[0].photoUrl).toBe(photo.url);
+      await as(photo.userId).get('/me/comments').expect(200, { comments: [] });
+    });
+
     it('pages with before', async () => {
       const { body } = await as('linus').get('/feed').expect(200);
       const older = await as('linus').get('/feed').query({ before: body.posts[0].createdAt }).expect(200);
@@ -312,6 +333,9 @@ describe('100 API (e2e)', () => {
       const secret = member.body.posts.find((post: { challengeId: string }) => post.challengeId === id);
       await as('lamport').put(`/photos/${secret.id}/fire`).expect(404);
       await as('knuth').put(`/photos/${secret.id}/fire`).expect(200, { fired: true, fireCount: 1 });
+      await as('lamport').post(`/photos/${secret.id}/comments`).send({ body: 'hi' }).expect(404);
+      await as('lamport').get(`/photos/${secret.id}/comments`).expect(404);
+      await as('knuth').post(`/photos/${secret.id}/comments`).send({ body: 'hi' }).expect(201);
     });
   });
 
@@ -372,6 +396,18 @@ describe('100 API (e2e)', () => {
       await as('hamilton').put('/follows/lamport').expect(200);
       const { body: after } = await as('lamport').get('/users/hamilton').expect(200);
       expect(after.profile).toMatchObject({ followingCount: 1, following: true, followsYou: true });
+    });
+
+    it('lists followers and followed people, newest first', async () => {
+      await request(app.getHttpServer()).get('/users/hamilton/followers').expect(401);
+      const { body: followers } = await as('hamilton').get('/users/hamilton/followers').expect(200);
+      expect(followers.users).toEqual([
+        { userId: 'knuth', name: 'knuth', avatarUrl: null },
+        { userId: 'lamport', name: 'lamport', avatarUrl: null },
+      ]);
+      const { body: following } = await as('hamilton').get('/users/hamilton/following').expect(200);
+      expect(following.users).toEqual([{ userId: 'lamport', name: 'lamport', avatarUrl: null }]);
+      await as('hamilton').get('/users/knuth/followers').expect(200, { users: [] });
     });
 
     it('shows your own profile without follow state', async () => {

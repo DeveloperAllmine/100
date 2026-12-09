@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Delete, Get, Param, ParseUUIDPipe, Put, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, UserId } from '../auth/auth.guard.js';
 import { ChallengeService } from '../challenge/challenge.service.js';
 import { FeedService } from './feed.service.js';
@@ -31,6 +31,16 @@ export class FeedController {
     return { profile, challenges };
   }
 
+  @Get('users/:userId/followers')
+  async followers(@Param('userId') userId: string) {
+    return { users: await this.feedService.followList(userId, 'followers') };
+  }
+
+  @Get('users/:userId/following')
+  async following(@Param('userId') userId: string) {
+    return { users: await this.feedService.followList(userId, 'following') };
+  }
+
   @Put('follows/:userId')
   async follow(@UserId() userId: string, @Param('userId') followeeId: string) {
     await this.feedService.follow(userId, followeeId);
@@ -45,6 +55,22 @@ export class FeedController {
   @Delete('photos/:photoId/fire')
   unfire(@UserId() userId: string, @Param('photoId', ParseUUIDPipe) photoId: string) {
     return this.feedService.fire(userId, photoId, false);
+  }
+
+  @Get('photos/:photoId/comments')
+  async comments(@UserId() userId: string, @Param('photoId', ParseUUIDPipe) photoId: string) {
+    return { comments: await this.feedService.comments(userId, photoId) };
+  }
+
+  @Post('photos/:photoId/comments')
+  async comment(@UserId() userId: string, @Param('photoId', ParseUUIDPipe) photoId: string, @Body('body') body: unknown) {
+    return { comment: await this.feedService.comment(userId, photoId, body) };
+  }
+
+  /** Başkalarının fotoğraflarına yazdığın yorumlar; profilinde görünür. */
+  @Get('me/comments')
+  async myComments(@UserId() userId: string) {
+    return { comments: await this.feedService.myComments(userId) };
   }
 
   @Delete('follows/:userId')

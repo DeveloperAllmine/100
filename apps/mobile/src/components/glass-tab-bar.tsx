@@ -7,12 +7,13 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withS
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Palette, Radius, Spacing } from '@/constants/theme';
+import { useDueCount } from '@/lib/api';
 
 /** Dolgulu, yuvarlak hatlı ikonlar; seçili olan maviye döner. Etiket yok, sekmenin adı ekran okuyucuya gider. */
 const ICONS: Record<string, SFSymbol> = {
   index: 'house.fill',
-  discover: 'square.grid.2x2.fill',
   search: 'magnifyingglass',
+  new: 'plus',
   profile: 'person.fill',
 };
 
@@ -26,17 +27,21 @@ const BAR_LEFT = Spacing.three;
 const SETTLE = { damping: 22, stiffness: 300 };
 /** Cam merceğin hücresine göre iç boşluğu */
 const LENS_INSET = 6;
+/** Ortadaki Bugün düğmesinin çapı; mercek üstüne gelince bu boyda daire olur. */
+const START = 48;
 
 /** Kapsülün yüksekliği; listeler altta bu kadar ve `space-six` pay bırakır. */
 export const TAB_BAR_HEIGHT = 64;
 
 /**
- * Ekranın altında yüzen cam navigasyon: Ana sayfa, Keşfet, ortada Başlat (+), Ara ve Profil.
+ * Ekranın altında yüzen cam navigasyon: Ana sayfa, Keşfet (arama dahil), ortada Bugün (alev), yeni challenge (+) ve Profil.
  * iOS 26+'da gerçek Liquid Glass (GlassView); öncesinde ve Android'de yarı saydam koyu dolgu.
  * shortcut: eski iOS'ta arkası bulanıklaşmaz (expo-blur kurulu değil); gerekirse expo-blur BlurView ile değiştir.
  */
 export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  /** Bugün yapılacak kalmadıysa ortadaki düğme söner: gri zemin, mor ve biraz büyük alev. */
+  const allDone = useDueCount() === 0;
   const glass = isGlassEffectAPIAvailable();
   const Container = glass ? GlassView : View;
   const [width, setWidth] = useState(0);
@@ -59,7 +64,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
     stretch.set(withSequence(withTiming(1.15, { duration: 120 }), withSpring(1, SETTLE)));
   }, [cell, target, x, stretch]);
 
-  // Çubukta parmak kaydırılınca mercek parmağı izler; bırakınca en yakın sekmeye (+ hariç) oturur.
+  // Çubukta parmak kaydırılınca mercek parmağı izler; bırakınca en yakın sekmeye oturur.
   const last = state.routes.length - 1;
   /** Merceğin ortası parmağın tam altına gelir; çubuğun dışına taşmaz. */
   const under = useCallback((pageX: number) => Math.min(Math.max(pageX - BAR_LEFT - PAD - cell / 2, 0), last * cell), [cell, last]);
@@ -73,8 +78,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
       },
       onPanResponderMove: (_, g) => x.set(under(g.moveX)),
       onPanResponderRelease: (_, g) => {
-        let index = Math.min(Math.max(Math.round(x.get() / cell), 0), last);
-        if (state.routes[index].name === 'start') index += g.dx > 0 ? 1 : -1;
+        const index = Math.min(Math.max(Math.round(x.get() / cell), 0), last);
         const route = state.routes[index];
         stretch.set(withSpring(1, SETTLE));
         if (index === state.index) {
@@ -92,7 +96,21 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
       },
     });
   }, [cell, target, state.routes, state.index, emitter, navigateToTab, x, stretch, last, under]);
-  const lens = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { scaleX: stretch.get() }, { scaleY: 1 - (stretch.get() - 1) * 0.3 }] }));
+  // Mercek Bugün'e yaklaştıkça kapsülden düğmenin boyundaki daireye döner.
+  const lensWidth = cell - LENS_INSET * 2;
+  const lensHeight = TAB_BAR_HEIGHT - LENS_INSET * 2;
+  const todayX = state.routes.findIndex((route) => route.name === 'today') * cell;
+  const lens = useAnimatedStyle(() => {
+    const near = cell ? 1 - Math.min(Math.abs(x.get() - todayX) / cell, 1) : 0;
+    const width = lensWidth + (START - lensWidth) * near;
+    const height = lensHeight + (START - lensHeight) * near;
+    return {
+      width,
+      height,
+      top: (TAB_BAR_HEIGHT - height) / 2,
+      transform: [{ translateX: x.get() + (lensWidth - width) / 2 }, { scaleX: stretch.get() }, { scaleY: 1 - (stretch.get() - 1) * 0.3 }],
+    };
+  });
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - Spacing.two, Spacing.three) }]}>
@@ -102,7 +120,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         {...pan.panHandlers}
         accessibilityRole="tablist">
-        {cell ? <Animated.View pointerEvents="none" style={[styles.lens, { width: cell - LENS_INSET * 2, left: PAD + LENS_INSET }, lens]} /> : null}
+        {cell ? <Animated.View pointerEvents="none" style={[styles.lens, { left: PAD + LENS_INSET }, lens]} /> : null}
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const label = descriptors[route.key].options.title ?? route.name;
@@ -110,21 +128,6 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (!focused && !event.defaultPrevented) navigateToTab(route.key);
           };
-
-          if (route.name === 'start') {
-            return (
-              <Pressable
-                key={route.key}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                onPress={onPress}
-                style={({ pressed }) => [styles.item, { transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
-                <View style={styles.start}>
-                  <SymbolView name="plus" weight="bold" size={26} tintColor={Palette.onViolet} fallback={<Text style={styles.plus}>+</Text>} />
-                </View>
-              </Pressable>
-            );
-          }
 
           return (
             <Pressable
@@ -137,7 +140,14 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: Bott
               onPressIn={(event) => x.set(withTiming(under(event.nativeEvent.pageX), PRESS))}
               onPressOut={() => x.set(withSpring(index * cell, SLIDE))}
               style={({ pressed }) => [styles.item, { transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
-              <TabIcon name={ICONS[route.name] ?? 'circle.fill'} focused={focused} />
+              {route.name === 'today' ? (
+                // Bugün öne çıkar: mor daire içinde alev.
+                <View style={[styles.start, allDone && styles.startDone]}>
+                  <SymbolView name="flame.fill" weight="bold" size={allDone ? 32 : 26} tintColor={focused ? Palette.sky : allDone ? Palette.violet : Palette.onViolet} fallback={<Text style={styles.flame}>🔥</Text>} />
+                </View>
+              ) : (
+                <TabIcon name={ICONS[route.name] ?? 'circle.fill'} focused={focused} />
+              )}
             </Pressable>
           );
         })}
@@ -175,8 +185,6 @@ const styles = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
   lens: {
     position: 'absolute',
-    top: LENS_INSET,
-    bottom: LENS_INSET,
     borderRadius: Radius.pill,
     backgroundColor: 'rgba(61, 214, 255, 0.12)',
     borderWidth: 1,
@@ -184,13 +192,14 @@ const styles = StyleSheet.create({
     boxShadow: '0 0 18px rgba(61, 214, 255, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25)',
   },
   start: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: START,
+    height: START,
+    borderRadius: START / 2,
     backgroundColor: Palette.violet,
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: '0 8px 28px rgba(124, 77, 255, 0.55)',
   },
-  plus: { color: Palette.onViolet, fontSize: 28, fontWeight: 800 },
+  startDone: { backgroundColor: Palette.line, boxShadow: 'none' },
+  flame: { fontSize: 24 },
 });

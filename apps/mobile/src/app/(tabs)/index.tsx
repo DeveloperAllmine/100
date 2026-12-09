@@ -3,20 +3,21 @@ import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { CommentsSheet } from '@/components/comments-sheet';
 import { TAB_BAR_HEIGHT } from '@/components/glass-tab-bar';
+import { Segment } from '@/components/segment';
 import { StreakPost } from '@/components/streak-post';
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, Palette, Radius, Spacing } from '@/constants/theme';
+import { display, Palette, Spacing } from '@/constants/theme';
 import { dueToday, getFeed, joinChallenge, listChallenges, setFire, setFollowing, type FeedPost, type FeedTab } from '@/lib/api';
 
 type Mine = Awaited<ReturnType<typeof listChallenges>>['mine'];
 
-/** Bugünün ekranı uygulama her açıldığında bir kez, eksik fotoğraf varsa ilk gelir. */
+/** Uygulama her açıldığında bir kez, eksik fotoğraf varsa Bugün sekmesi ilk gelir. */
 let launchChecked = false;
 
 export default function HomeScreen() {
@@ -33,7 +34,7 @@ export default function HomeScreen() {
           setMine(lists.mine);
           if (launchChecked) return;
           launchChecked = true;
-          if (dueToday(lists.mine).length) router.push('/today');
+          if (dueToday(lists.mine).length) router.navigate('/today');
         },
         () => {},
       ),
@@ -46,10 +47,6 @@ export default function HomeScreen() {
     }, [reload]),
   );
   const best = Math.max(0, ...mine.map((challenge) => challenge.progress.streak));
-  const due = dueToday(mine);
-
-  /** Tek eksik: doğrudan o challenge'ın fotoğraf ekranı. Birden çok: bugünün ekranı. */
-  const addToday = () => (due.length > 1 ? router.push('/today') : router.push({ pathname: '/checkin/[id]', params: { id: due[0].id } }));
   const glass = isGlassEffectAPIAvailable();
   const Bar = glass ? GlassView : View;
 
@@ -75,24 +72,15 @@ export default function HomeScreen() {
           <Text style={styles.brand} accessibilityRole="header">
             100
           </Text>
-          {best ? (
-            <View style={styles.best} accessible accessibilityLabel={t('home.streak', { count: best })}>
-              <SymbolView name="flame.fill" size={16} tintColor={Palette.lavender} />
-              <Text style={styles.bestCount}>{best}</Text>
-            </View>
-          ) : null}
+          <View style={styles.actions}>
+            {best ? (
+              <View style={styles.best} accessible accessibilityLabel={t('home.streak', { count: best })}>
+                <SymbolView name="flame.fill" size={16} tintColor={Palette.lavender} />
+                <Text style={styles.bestCount}>{best}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
-        {due.length ? (
-          <Button
-            compact
-            onPress={addToday}
-            title={
-              due.length > 1
-                ? t('today.left', { count: due.length }, `${due.length} challenges left today`)
-                : t('today.addFor', { title: due[0].title }, `Light it up · ${due[0].title}`)
-            }
-          />
-        ) : null}
         <Segment
           value={tab}
           onChange={setTab}
@@ -102,29 +90,6 @@ export default function HomeScreen() {
           ]}
         />
       </Bar>
-    </View>
-  );
-}
-
-/** İki seçenekli hap sekme; seçili gösterge kısa ve sakin kayar (yay sekmesi yok). */
-function Segment<T extends string>({ value, onChange, options }: { value: T; onChange: (value: T) => void; options: [T, string][] }) {
-  const [width, setWidth] = useState(0);
-  const index = options.findIndex(([key]) => key === value);
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: withTiming(index * width, { duration: 220, easing: Easing.out(Easing.cubic) }) }] }), [index, width]);
-
-  return (
-    <View style={styles.segment} accessibilityRole="tablist" onLayout={(event) => setWidth((event.nativeEvent.layout.width - 8) / options.length)}>
-      {width ? <Animated.View style={[styles.thumb, { width }, thumb]} /> : null}
-      {options.map(([key, label]) => (
-        <Pressable
-          key={key}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: key === value }}
-          onPress={() => onChange(key)}
-          style={styles.segmentItem}>
-          <Text style={[styles.segmentLabel, key === value && { color: Palette.onBright }]}>{label}</Text>
-        </Pressable>
-      ))}
     </View>
   );
 }
@@ -141,6 +106,9 @@ function FeedList({ tab, top, active, onEmptyAction }: { tab: FeedTab; top: numb
   const [loadingMore, setLoadingMore] = useState(false);
   /** İsteği süren gönderinin kişisi ya da challenge'ı */
   const [pending, setPending] = useState<string | null>(null);
+  /** Yorumları açık olan fotoğraf */
+  const [commenting, setCommenting] = useState<string | null>(null);
+  const openComments = useCallback((post: FeedPost) => setCommenting(post.id), []);
 
   const load = useCallback(
     () =>
@@ -229,14 +197,14 @@ function FeedList({ tab, top, active, onEmptyAction }: { tab: FeedTab; top: numb
       <View style={[styles.fill, styles.center]}>
         {failed ? (
           <>
-            <ThemedText>{t('common.error')}</ThemedText>
-            <Button
-              title={t('common.retry')}
-              onPress={() => {
-                setFailed(false);
-                void load();
-              }}
-            />
+              <ThemedText>{t('common.error')}</ThemedText>
+              <Button
+                title={t('common.retry')}
+                onPress={() => {
+                  setFailed(false);
+                  void load();
+                }}
+              />
           </>
         ) : (
           <ActivityIndicator color={Palette.lavender} />
@@ -246,6 +214,7 @@ function FeedList({ tab, top, active, onEmptyAction }: { tab: FeedTab; top: numb
   }
 
   return (
+    <>
     <FlatList
       data={posts}
       keyExtractor={(post) => post.id}
@@ -271,8 +240,14 @@ function FeedList({ tab, top, active, onEmptyAction }: { tab: FeedTab; top: numb
         </View>
       }
       ListFooterComponent={loadingMore ? <ActivityIndicator color={Palette.lavender} /> : undefined}
-      renderItem={({ item }) => <StreakPost post={item} busy={pending === item.id} onFollow={toggleFollow} onJoin={join} onFire={toggleFire} />}
+      renderItem={({ item }) => <StreakPost post={item} busy={pending === item.id} onFollow={toggleFollow} onJoin={join} onFire={toggleFire} onComment={openComments} />}
     />
+    <CommentsSheet
+      photoId={commenting}
+      onClose={() => setCommenting(null)}
+      onAdded={(photoId) => setPosts((current) => current?.map((item) => (item.id === photoId ? { ...item, commentCount: item.commentCount + 1 } : item)))}
+    />
+    </>
   );
 }
 
@@ -285,19 +260,9 @@ const styles = StyleSheet.create({
   emptyText: { textAlign: 'center' },
   header: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: Spacing.three, paddingBottom: 12, gap: Spacing.two },
   headerFallback: { backgroundColor: 'rgba(7, 7, 12, 0.92)', borderBottomWidth: 1, borderBottomColor: Palette.glassStroke },
-  top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  brand: { color: Palette.ink, fontSize: 26, fontWeight: 900, fontFamily: Fonts.rounded, letterSpacing: -1 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  brand: { color: Palette.ink, fontWeight: 900, letterSpacing: -1, ...display(26) },
   best: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bestCount: { color: Palette.lavender, fontSize: 15, fontWeight: 800, fontFamily: Fonts.rounded },
-  segment: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: Radius.pill,
-    backgroundColor: Palette.glassHighlight,
-    borderWidth: 1,
-    borderColor: Palette.glassStroke,
-  },
-  thumb: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: Radius.pill, backgroundColor: Palette.ink },
-  segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 9 },
-  segmentLabel: { color: Palette.inkMuted, fontSize: 15, fontWeight: 600 },
+  bestCount: { color: Palette.lavender, fontWeight: 800, ...display(15) },
 });

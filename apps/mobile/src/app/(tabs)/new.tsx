@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { TAB_BAR_HEIGHT } from '@/components/glass-tab-bar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, TextFont } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { createChallenge } from '@/lib/api';
 
@@ -29,7 +30,11 @@ export default function NewChallengeScreen() {
     setError(null);
     try {
       const challenge = await createChallenge(title.trim(), description.trim(), isPrivate ? 'private' : 'public');
-      router.replace({ pathname: '/challenge/[id]', params: { id: challenge.id } });
+      // Sekme açık kalır: form bir sonraki challenge için boşalır.
+      setTitle('');
+      setDescription('');
+      setPrivate(false);
+      router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } });
     } catch {
       setError(t('common.error'));
     } finally {
@@ -41,16 +46,13 @@ export default function NewChallengeScreen() {
 
   return (
     <ThemedView style={styles.fill}>
-      <SafeAreaView style={styles.fill}>
+      <SafeAreaView style={styles.fill} edges={['top']}>
         {/* Klavye açıkken "Create" düğmesine kaydırılarak ulaşılır; iOS klavye boşluğunu kendisi ekler. */}
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           automaticallyAdjustKeyboardInsets>
-          <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
-            <ThemedText type="link">{t('common.cancel')}</ThemedText>
-          </Pressable>
           <ThemedText type="subtitle">{t('challenge.new.title', {}, 'New challenge')}</ThemedText>
           <ThemedText themeColor="textSecondary">
             {t('challenge.new.subtitle', {}, 'One photo a day, for 100 days. Others can join and start from their own day 1.')}
@@ -62,7 +64,6 @@ export default function NewChallengeScreen() {
             value={title}
             onChangeText={setTitle}
             maxLength={TITLE_MAX}
-            autoFocus
             style={inputStyle}
           />
           <TextInput
@@ -98,9 +99,8 @@ export default function NewChallengeScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { flexGrow: 1, padding: Spacing.four, gap: Spacing.three },
-  back: { alignSelf: 'flex-start', paddingVertical: Spacing.two },
-  input: { minHeight: 52, borderRadius: 16, paddingHorizontal: Spacing.three, fontSize: 16 },
+  content: { flexGrow: 1, padding: Spacing.four, paddingBottom: TAB_BAR_HEIGHT + Spacing.six, gap: Spacing.three },
+  input: { minHeight: 52, borderRadius: 16, paddingHorizontal: Spacing.three, fontSize: 16, fontFamily: TextFont },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   multiline: { minHeight: 104, paddingTop: Spacing.three, textAlignVertical: 'top' },
   error: { color: '#D93025' },

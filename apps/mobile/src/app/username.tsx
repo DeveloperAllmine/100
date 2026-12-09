@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, TextFont } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { setUsername } from '@/lib/api';
 import { UsernameChosenContext } from '@/lib/auth';
@@ -85,6 +85,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: Spacing.three,
     fontSize: 16,
+    fontFamily: TextFont,
   },
   error: { color: '#D93025' },
 });

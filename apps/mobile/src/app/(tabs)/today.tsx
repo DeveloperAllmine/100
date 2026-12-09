@@ -3,18 +3,21 @@ import { SymbolView } from 'expo-symbols';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { TAB_BAR_HEIGHT } from '@/components/glass-tab-bar';
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, Palette, Radius, Spacing } from '@/constants/theme';
+import { display, Palette, Radius, Spacing } from '@/constants/theme';
 import { dueToday, listChallenges, type ChallengeCard, type Progress } from '@/lib/api';
 
 type Item = ChallengeCard & { progress: Progress };
 
-/** Bugün fotoğrafı eksik challenge'lar; her birine buradan fotoğraf eklenir. Uygulama açılınca ilk bu ekran gelir. */
+/** Bugün fotoğrafı eksik challenge'lar; her birine buradan fotoğraf eklenir. Eksik varsa uygulama bu sekmede açılır. */
 export default function TodayScreen() {
   const { t } = useTranslationOTA();
-  /** Ekran açıldığında eksik olanlar; yüklenenler listede "tamam" olarak kalır. undefined = yükleniyor */
+  const insets = useSafeAreaInsets();
+  /** Eksik olanlar; yüklenenler listede "tamam" olarak kalır. undefined = yükleniyor */
   const [items, setItems] = useState<Item[] | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const load = useCallback(
@@ -22,8 +25,11 @@ export default function TodayScreen() {
       listChallenges().then(
         ({ mine }) => {
           setFailed(false);
-          // İlk yüklemede eksikler; fotoğraftan dönünce aynı liste güncellenir, yüklenen "tamam" olarak kalır.
-          setItems((current) => (current ? current.map((item) => mine.find((each) => each.id === item.id) ?? item) : dueToday(mine)));
+          // Listedekiler güncellenir (yüklenen "tamam" olarak kalır); sekme açık kaldığı için yeni katılınan eksikler sona eklenir.
+          setItems((current = []) => [
+            ...current.map((item) => mine.find((each) => each.id === item.id) ?? item),
+            ...dueToday(mine).filter((each) => !current.some((item) => item.id === each.id)),
+          ]);
         },
         () => setFailed(true),
       ),
@@ -38,7 +44,7 @@ export default function TodayScreen() {
   const left = items ? dueToday(items).length : 0;
 
   return (
-    <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.three, paddingBottom: TAB_BAR_HEIGHT + Spacing.six }]}>
       <View style={styles.head}>
         <ThemedText type="subtitle" accessibilityRole="header">
           {t('today.title', {}, 'Today')}
@@ -87,12 +93,6 @@ export default function TodayScreen() {
           );
         })
       )}
-
-      <Button
-        variant={left ? 'ghost' : 'primary'}
-        title={left ? t('home.reminder.later', {}, 'Later') : t('today.close', {}, 'Done')}
-        onPress={() => router.back()}
-      />
     </ScrollView>
   );
 }
@@ -113,8 +113,8 @@ const styles = StyleSheet.create({
     borderColor: Palette.line,
   },
   day: { width: 56, height: 56, borderRadius: Radius.md, backgroundColor: Palette.violet, alignItems: 'center', justifyContent: 'center' },
-  dayLabel: { color: Palette.onViolet, fontSize: 10, fontWeight: 800, letterSpacing: 1, fontFamily: Fonts.rounded },
-  dayNumber: { color: Palette.onViolet, fontSize: 22, fontWeight: 900, fontFamily: Fonts.rounded },
+  dayLabel: { color: Palette.onViolet, fontWeight: 800, letterSpacing: 1, ...display(10) },
+  dayNumber: { color: Palette.onViolet, fontWeight: 900, ...display(22) },
   body: { flex: 1, gap: 2 },
   streak: { color: Palette.lavender },
 });

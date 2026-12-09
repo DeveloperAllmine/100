@@ -5,7 +5,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNotNull, lt, ne, notInArra
 import { alias } from 'drizzle-orm/pg-core';
 import { daysBetween, likePattern } from '../challenge/challenge.js';
 import type { Database } from '../db/db.js';
-import { challengeMembers, challenges, fires, follows, photos, profiles } from '../db/schema.js';
+import { challengeMembers, challenges, comments, fires, follows, photos, profiles } from '../db/schema.js';
 
 /** Akışı isteyen kişinin üyeliği */
 const viewer = alias(challengeMembers, 'viewer');
@@ -13,6 +13,7 @@ const viewer = alias(challengeMembers, 'viewer');
 const PAGE_SIZE = 20;
 /** Akışa ve öneri listesine katılan, takip edilmeyen kişi sayısı */
 const SUGGESTED = 20;
+const COMMENT_MAX = 500;
 
 @Injectable()
 export class FeedService {
@@ -36,8 +37,8 @@ export class FeedService {
     await this.db.delete(follows).where(and(eq(follows.followerId, userId), eq(follows.followeeId, followeeId)));
   }
 
-  /** Fotoğrafa alev atar ya da geri alır; private challenge'ın fotoğrafına yalnızca üyeler atabilir. Fotoğrafın güncel alev sayısını döner. */
-  async fire(userId: string, photoId: string, on: boolean) {
+  /** Bakan kişinin görebildiği fotoğraf değilse 404; private challenge'ın fotoğrafını yalnızca üyeler görür. */
+  private async assertVisible(userId: string, photoId: string) {
     const [photo] = await this.db
       .select({ id: photos.id })
       .from(photos)
@@ -45,6 +46,64 @@ export class FeedService {
       .leftJoin(viewer, and(eq(viewer.challengeId, photos.challengeId), eq(viewer.userId, userId), eq(viewer.status, 'active')))
       .where(and(eq(photos.id, photoId), or(eq(challenges.visibility, 'public'), isNotNull(viewer.userId))));
     if (!photo) throw new NotFoundException();
+  }
+
+  /** Fotoğrafa yorum yazar. Kullanıcı adı seçmemiş kişi yazamaz: yorumlar adla gösterilir. */
+  async comment(userId: string, photoId: string, input: unknown) {
+    const body = typeof input === 'string' ? input.trim() : '';
+    if (!body || body.length > COMMENT_MAX) throw new BadRequestException('Invalid comment');
+    await this.assertVisible(userId, photoId);
+    const [author] = await this.db.select({ name: profiles.username, avatarKey: profiles.avatarKey }).from(profiles).where(eq(profiles.userId, userId));
+    if (!author) throw new NotFoundException();
+    const [row] = await this.db.insert(comments).values({ photoId, userId, body }).returning({ id: comments.id, createdAt: comments.createdAt });
+    return { ...row, userId, name: author.name, avatarUrl: this.avatar(author.avatarKey), body };
+  }
+
+  /**
+   * Fotoğrafın yorumları, eski olan önce.
+   * shortcut: ilk 200 yorum, sayfalama yok; bir fotoğraf bunu aşarsa feed'deki gibi imleç ekle.
+   */
+  async comments(userId: string, photoId: string) {
+    await this.assertVisible(userId, photoId);
+    const rows = await this.db
+      .select({ id: comments.id, userId: comments.userId, name: profiles.username, avatarKey: profiles.avatarKey, body: comments.body, createdAt: comments.createdAt })
+      .from(comments)
+      .innerJoin(profiles, eq(profiles.userId, comments.userId))
+      .where(eq(comments.photoId, photoId))
+      .orderBy(asc(comments.createdAt))
+      .limit(200);
+    return rows.map(({ avatarKey, ...row }) => ({ ...row, avatarUrl: this.avatar(avatarKey) }));
+  }
+
+  /**
+   * Kişinin başkalarının fotoğraflarına yazdığı yorumlar, yeni olan önce; artık göremediği fotoğraflarınkiler çıkmaz.
+   * shortcut: son 50 yorum, sayfalama yok.
+   */
+  async myComments(userId: string) {
+    const rows = await this.db
+      .select({
+        id: comments.id,
+        photoId: comments.photoId,
+        body: comments.body,
+        createdAt: comments.createdAt,
+        key: photos.key,
+        ownerName: profiles.username,
+        challengeTitle: challenges.title,
+      })
+      .from(comments)
+      .innerJoin(photos, eq(photos.id, comments.photoId))
+      .innerJoin(challenges, eq(challenges.id, photos.challengeId))
+      .innerJoin(profiles, eq(profiles.userId, photos.userId))
+      .leftJoin(viewer, and(eq(viewer.challengeId, photos.challengeId), eq(viewer.userId, userId), eq(viewer.status, 'active')))
+      .where(and(eq(comments.userId, userId), ne(photos.userId, userId), or(eq(challenges.visibility, 'public'), isNotNull(viewer.userId))))
+      .orderBy(desc(comments.createdAt))
+      .limit(50);
+    return rows.map(({ key, ...row }) => ({ ...row, photoUrl: this.disk.url(key) }));
+  }
+
+  /** Fotoğrafa alev atar ya da geri alır; private challenge'ın fotoğrafına yalnızca üyeler atabilir. Fotoğrafın güncel alev sayısını döner. */
+  async fire(userId: string, photoId: string, on: boolean) {
+    await this.assertVisible(userId, photoId);
     if (on) await this.db.insert(fires).values({ photoId, userId }).onConflictDoNothing();
     else await this.db.delete(fires).where(and(eq(fires.photoId, photoId), eq(fires.userId, userId)));
     const [{ fireCount }] = await this.db.select({ fireCount: count() }).from(fires).where(eq(fires.photoId, photoId));
@@ -88,6 +147,23 @@ export class FeedService {
       following: edges.some((edge) => edge.followerId === viewerId && viewerId !== userId),
       followsYou: edges.some((edge) => edge.followerId === userId && viewerId !== userId),
     };
+  }
+
+  /**
+   * Kişinin takipçileri ya da takip ettikleri, yeni olan önce. Hesaplar herkese açık: listeyi herkes görür.
+   * Kullanıcı adı seçmemiş kişiler gösterilmez.
+   * shortcut: ilk 200 kişi, sayfalama yok; biri bunu aşarsa feed'deki gibi imleç ekle.
+   */
+  async followList(userId: string, kind: 'followers' | 'following') {
+    const [other, self] = kind === 'followers' ? [follows.followerId, follows.followeeId] : [follows.followeeId, follows.followerId];
+    const rows = await this.db
+      .select({ userId: profiles.userId, name: profiles.username, avatarKey: profiles.avatarKey })
+      .from(follows)
+      .innerJoin(profiles, eq(profiles.userId, other))
+      .where(eq(self, userId))
+      .orderBy(desc(follows.createdAt))
+      .limit(200);
+    return rows.map(({ avatarKey, ...user }) => ({ ...user, avatarUrl: this.avatar(avatarKey) }));
   }
 
   /** Kullanıcı adında `query` geçen kişiler; adı `query` ile başlayanlar önce. */
@@ -138,6 +214,7 @@ export class FeedService {
         day: photos.day,
         key: photos.key,
         createdAt: photos.createdAt,
+        commentCount: this.db.$count(comments, eq(comments.photoId, photos.id)),
         followerId: follows.followerId,
         viewerId: viewer.userId,
       })
@@ -180,6 +257,7 @@ export class FeedService {
         /** Akışı isteyen kişi bu challenge'ın üyesi */
         joined: row.viewerId !== null,
         fireCount: fireCounts.get(row.id)?.fireCount ?? 0,
+        commentCount: row.commentCount,
         /** Akışı isteyen kişi bu fotoğrafa alev atmış */
         fired: fireCounts.get(row.id)?.fired ?? false,
       })),
