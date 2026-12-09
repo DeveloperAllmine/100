@@ -21,3 +21,17 @@ export async function pickPhoto(source: PhotoSource, t: T) {
   const asset = result.assets?.[0];
   return result.canceled || !asset ? null : asset.uri;
 }
+
+/** Profil fotoğrafı için galeriden kare kırpılmış fotoğraf; vazgeçilirse null. */
+export async function pickAvatar() {
+  // Sunucu HEIC kabul etmez; "Compatible" iOS seçicisine fotoğrafı JPEG'e çevirtir.
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsEditing: true,
+    aspect: [1, 1],
+    quality: 0.8,
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+  });
+  const asset = result.assets?.[0];
+  return result.canceled || !asset ? null : asset.uri;
+}

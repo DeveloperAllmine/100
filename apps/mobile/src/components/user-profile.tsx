@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
@@ -9,6 +8,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { display, Palette, Radius, Spacing, text } from '@/constants/theme';
 import { getMyComments, getUser, joinChallenge, listChallenges, setAvatar, setFollowing, type MyComment } from '@/lib/api';
 import { auth, useUser } from '@/lib/auth';
+import { pickAvatar } from '@/lib/photo';
 
 import { Avatar } from './avatar';
 import { Button } from './button';
@@ -101,17 +101,9 @@ export function UserProfile({ id }: { id: string }) {
 
   const changePhoto = () =>
     run('avatar', async () => {
-      // Sunucu HEIC kabul etmez; "Compatible" iOS seçicisine fotoğrafı JPEG'e çevirtir.
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-      });
-      const asset = result.assets?.[0];
-      if (result.canceled || !asset) return;
-      const { avatarUrl } = await setAvatar(asset.uri);
+      const uri = await pickAvatar();
+      if (!uri) return;
+      const { avatarUrl } = await setAvatar(uri);
       setData((current) => current && { ...current, profile: { ...current.profile, avatarUrl } });
     });
 
