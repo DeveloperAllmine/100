@@ -13,7 +13,7 @@ import { display, Palette, Spacing } from '@/constants/theme';
 import { getChallenge, uploadPhoto, type Challenge } from '@/lib/api';
 import { pickPhoto, type PhotoSource } from '@/lib/photo';
 
-/** Günün fotoğrafı: basılı tut, ekran dolsun, fotoğrafı çek; sonra seri gri eski sayıdan renkli yenisine geçer. */
+/** Günün fotoğrafı: basılı tut, ateş ekranı kaplasın, fotoğrafı çek; sonra seri gri eski sayıdan renkli yenisine geçer. */
 export default function CheckInScreen() {
   const { t } = useTranslationOTA();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -61,6 +61,7 @@ export default function CheckInScreen() {
       uploading={busy}
       onPick={(source) => void upload(source)}
       onBack={() => router.back()}
+      streak={progress.streak}
       copy={{
         title: challenge.title,
         body: t('home.day', { day: progress.dayNumber, total: progress.totalDays }),
