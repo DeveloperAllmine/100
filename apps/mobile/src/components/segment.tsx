@@ -8,7 +8,7 @@ import { Palette, Radius, text } from '@/constants/theme';
 export function Segment<T extends string>({ value, onChange, options }: { value: T; onChange: (value: T) => void; options: [T, string][] }) {
   const [width, setWidth] = useState(0);
   const index = options.findIndex(([key]) => key === value);
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: withTiming(index * width, { duration: 220, easing: Easing.out(Easing.cubic) }) }] }), [index, width]);
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: withTiming(index * width, { duration: 220, easing: Easing.out(Easing.cubic) }) }] }));
 
   return (
     <View style={styles.segment} accessibilityRole="tablist" onLayout={(event) => setWidth((event.nativeEvent.layout.width - 8) / options.length)}>
