@@ -1,0 +1,17 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api-100.happynation.ai",
+        "EXPO_PUBLIC_TMS_PUBLIC_KEY": "d865c5e0-1e3f-42d2-8271-5d9de01b8842"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
