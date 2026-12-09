@@ -3,7 +3,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import Animated, { type SharedValue, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -25,6 +26,19 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<FeedTab>('foryou');
   const [headerHeight, setHeaderHeight] = useState(0);
+  /** "100" satırının yüksekliği; akış aşağı kaydıkça başlık bu kadar yukarı çekilir, sekmeler üstte kalır. */
+  const [rowHeight, setRowHeight] = useState(0);
+  const distance = rowHeight ? rowHeight + Spacing.two : 0;
+  /** Başlığın o an ne kadar çekildiği: 0 = tam açık, distance = yalnız sekmeler */
+  const collapse = useSharedValue(0);
+  const barStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -collapse.value }] }));
+  // Yolun yarısında tamamen söner: saatin ve Dynamic Island'ın altına yarı saydam girmesin.
+  const rowStyle = useAnimatedStyle(() => ({ opacity: distance ? Math.max(0, 1 - (2 * collapse.value) / distance) : 1 }));
+  // Öbür akış en üstte olabilir: sekme değişince başlık geri açılır.
+  const changeTab = (next: FeedTab) => {
+    collapse.value = withTiming(0, { duration: 200 });
+    setTab(next);
+  };
   const [mine, setMine] = useState<Mine>([]);
 
   const reload = useCallback(
@@ -65,16 +79,19 @@ export default function HomeScreen() {
             tab={key}
             active={key === tab}
             top={headerHeight}
-            onEmptyAction={key === 'following' ? () => setTab('foryou') : undefined}
+            collapse={collapse}
+            distance={distance}
+            onEmptyAction={key === 'following' ? () => changeTab('foryou') : undefined}
           />
         </View>
       ))}
 
+      <Animated.View style={[styles.headerWrap, barStyle]}>
       <Bar
         {...(glass ? { glassEffectStyle: 'regular' as const, colorScheme: 'dark' as const } : {})}
         style={[styles.header, { paddingTop: insets.top + Spacing.two }, !glass && styles.headerFallback]}
         onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
-        <View style={styles.top}>
+        <Animated.View style={[styles.top, rowStyle]} onLayout={(event) => setRowHeight(event.nativeEvent.layout.height)}>
           <Text style={styles.brand} accessibilityRole="header">
             100
           </Text>
@@ -86,23 +103,45 @@ export default function HomeScreen() {
               </View>
             ) : null}
           </View>
-        </View>
+        </Animated.View>
         <Segment
           value={tab}
-          onChange={setTab}
+          onChange={changeTab}
           options={[
             ['foryou', t('home.tabs.forYou', {}, 'For you')],
             ['following', t('home.tabs.following', {}, 'Following')],
           ]}
         />
       </Bar>
+      </Animated.View>
     </View>
   );
 }
 
 /** Bir sekmenin sonsuz akışı. */
-function FeedList({ tab, top, active, onEmptyAction }: { tab: FeedTab; top: number; active: boolean; onEmptyAction?: () => void }) {
+function FeedList({
+  tab,
+  top,
+  active,
+  collapse,
+  distance,
+  onEmptyAction,
+}: {
+  tab: FeedTab;
+  top: number;
+  active: boolean;
+  collapse: SharedValue<number>;
+  distance: number;
+  onEmptyAction?: () => void;
+}) {
   const { t } = useTranslationOTA();
+  // Kaydırılan kadar daralır, ters yöne kaydırınca hemen geri açılır; en üstte hep açık.
+  const onScroll = useAnimatedScrollHandler<{ prev?: number }>((event, context) => {
+    const y = event.contentOffset.y;
+    const delta = y - (context.prev ?? y);
+    context.prev = y;
+    collapse.set(y <= 0 ? 0 : Math.min(distance, Math.max(0, collapse.get() + delta)));
+  });
   /** undefined = ilk sayfa yükleniyor */
   const [posts, setPosts] = useState<FeedPost[] | undefined>(undefined);
   /** Sonraki sayfanın imleci; null = son sayfa */
@@ -221,8 +260,10 @@ function FeedList({ tab, top, active, onEmptyAction }: { tab: FeedTab; top: numb
 
   return (
     <>
-    <FlatList
+    <Animated.FlatList
       data={posts}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
       keyExtractor={(post) => post.id}
       contentContainerStyle={[styles.list, { paddingTop: top + Spacing.three }]}
       scrollIndicatorInsets={{ top }}
@@ -264,7 +305,8 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: Spacing.three, paddingBottom: TAB_BAR_HEIGHT + Spacing.six, gap: Spacing.four, flexGrow: 1 },
   empty: { alignItems: 'center', gap: Spacing.three, marginTop: Spacing.five },
   emptyText: { textAlign: 'center' },
-  header: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: Spacing.three, paddingBottom: 12, gap: Spacing.two },
+  headerWrap: { position: 'absolute', top: 0, left: 0, right: 0 },
+  header: { paddingHorizontal: Spacing.three, paddingBottom: 12, gap: Spacing.two },
   headerFallback: { backgroundColor: 'rgba(7, 7, 12, 0.92)', borderBottomWidth: 1, borderBottomColor: Palette.glassStroke },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
