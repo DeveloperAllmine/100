@@ -61,6 +61,8 @@ export default function UsernameScreen() {
             <ThemedText type="title">{t('username.title', {}, 'Choose a username')}</ThemedText>
             <ThemedText themeColor="textSecondary">{t('username.subtitle', {}, 'This is how people find and follow you.')}</ThemedText>
             <TextInput
+              // RN Fabric, iOS: dokunma sayacı takılınca odaktaki TextInput responder'ı tutar ve dışarıya ilk dokunuşu yutar; bırakmasına izin ver.
+              rejectResponderTermination={false}
               accessibilityLabel={t('username.placeholder', {}, 'username')}
               placeholder={t('username.placeholder', {}, 'username')}
               placeholderTextColor={theme.textSecondary}

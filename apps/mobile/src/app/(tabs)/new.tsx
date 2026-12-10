@@ -58,6 +58,8 @@ export default function NewChallengeScreen() {
             {t('challenge.new.subtitle', {}, 'One photo a day, for 100 days. Others can join and start from their own day 1.')}
           </ThemedText>
           <TextInput
+            // RN Fabric, iOS: dokunma sayacı takılınca odaktaki TextInput responder'ı tutar ve dışarıya ilk dokunuşu yutar; bırakmasına izin ver.
+            rejectResponderTermination={false}
             accessibilityLabel={t('challenge.new.name', {}, 'Name')}
             placeholder={t('challenge.new.name', {}, 'Name')}
             placeholderTextColor={theme.textSecondary}
@@ -67,6 +69,8 @@ export default function NewChallengeScreen() {
             style={inputStyle}
           />
           <TextInput
+            // RN Fabric, iOS: dokunma sayacı takılınca odaktaki TextInput responder'ı tutar ve dışarıya ilk dokunuşu yutar; bırakmasına izin ver.
+            rejectResponderTermination={false}
             accessibilityLabel={t('challenge.new.description', {}, 'What is it about? (optional)')}
             placeholder={t('challenge.new.description', {}, 'What is it about? (optional)')}
             placeholderTextColor={theme.textSecondary}

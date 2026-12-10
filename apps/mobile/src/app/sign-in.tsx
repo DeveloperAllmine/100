@@ -75,6 +75,8 @@ export default function SignInScreen() {
             <>
               <ThemedText type="small">{t('signIn.codeSent', { email: email.trim() })}</ThemedText>
               <TextInput
+                // RN Fabric, iOS: dokunma sayacı takılınca odaktaki TextInput responder'ı tutar ve dışarıya ilk dokunuşu yutar; bırakmasına izin ver.
+                rejectResponderTermination={false}
                 accessibilityLabel={t('signIn.code')}
                 placeholder={t('signIn.code')}
                 placeholderTextColor={theme.textSecondary}
@@ -98,6 +100,8 @@ export default function SignInScreen() {
           ) : (
             <>
               <TextInput
+                // RN Fabric, iOS: dokunma sayacı takılınca odaktaki TextInput responder'ı tutar ve dışarıya ilk dokunuşu yutar; bırakmasına izin ver.
+                rejectResponderTermination={false}
                 accessibilityLabel={t('signIn.email')}
                 placeholder={t('signIn.email')}
                 placeholderTextColor={theme.textSecondary}

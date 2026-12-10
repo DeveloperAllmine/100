@@ -104,6 +104,8 @@ function Thread({ photoId, onClose, onAdded }: { photoId: string; onClose: () =>
       )}
       <View style={[styles.compose, { paddingBottom: (focused ? 0 : insets.bottom) + Spacing.two }]}>
         <TextInput
+          // RN Fabric, iOS: dokunma sayacı takılınca odaktaki TextInput responder'ı tutar ve dışarıya ilk dokunuşu yutar; bırakmasına izin ver.
+          rejectResponderTermination={false}
           accessibilityLabel={t('comments.placeholder', {}, 'Add a comment')}
           placeholder={t('comments.placeholder', {}, 'Add a comment')}
           placeholderTextColor={Palette.inkMuted}
