@@ -345,7 +345,8 @@ const styles = StyleSheet.create({
   back: { alignSelf: 'flex-start', paddingVertical: Spacing.two },
   onAccent: { color: Palette.onViolet, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -Spacing.half },
-  cell: { width: `${100 / 7}%`, aspectRatio: 1, padding: Spacing.half },
+  // 100/7 değil: tam bölüm bazı ekran genişliklerinde yuvarlamayla taşıp 7. hücreyi alt satıra atıyor.
+  cell: { width: '14.28%', aspectRatio: 1, padding: Spacing.half },
   footer: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two },
   cellInner: { flex: 1, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   cellNumberOnPhoto: { color: '#ffffff', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
