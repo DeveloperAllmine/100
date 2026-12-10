@@ -9,7 +9,7 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.baltech.hundred",
+      "bundleIdentifier": "com.baltech.hundreddev",
       "infoPlist": {
         "CFBundleDisplayName": "100",
         "ITSAppUsesNonExemptEncryption": false
