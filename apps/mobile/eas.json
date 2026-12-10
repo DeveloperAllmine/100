@@ -12,6 +12,10 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "appName": "100: Consistency Challenge"
+      }
+    }
   }
 }
