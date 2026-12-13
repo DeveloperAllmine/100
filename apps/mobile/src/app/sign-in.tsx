@@ -1,4 +1,3 @@
-import * as Crypto from 'expo-crypto';
 import { useTranslationOTA } from 'localizator-sdk/react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
@@ -36,16 +35,8 @@ export default function SignInScreen() {
 
   const sendCode = () =>
     run(async () => {
-      const address = email.trim();
-      try {
-        await auth.sendEmailCode(address);
-      } catch (e) {
-        // Platform kodu yalnızca kayıtlı hesaplara yollar. Kullanıcı şifre görmesin diye hesap, kimsenin
-        // bilmediği rastgele bir şifreyle açılır; giriş hep kodla yapılır.
-        if (!(e instanceof AuthError) || e.code !== 'USER_NOT_FOUND') throw e;
-        await auth.register({ email: address, password: Crypto.randomUUID() });
-        await auth.sendEmailCode(address);
-      }
+      // Şifresiz kayıt: hesap yoksa açar, varsa dokunmaz; iki durumda da yalnızca 6 haneli kod yollar.
+      await auth.registerWithEmailCode({ email: email.trim() });
       setCodeSent(true);
     });
 
