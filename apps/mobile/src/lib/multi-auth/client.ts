@@ -139,6 +139,11 @@ export class AppAuthClient {
         return this.request("POST", "/register", { body });
     }
 
+    /** Passwordless sign-up: emails a 6-digit code (no verification link). Finish with signInWithEmailCode, which verifies the email. */
+    registerWithEmailCode(body: { email: string; name?: string; locale?: string }): Promise<{ success: true; requiresEmailCode: true }> {
+        return this.request("POST", "/register", { body });
+    }
+
     /** A session, or a TwoFactorChallenge (finish with verifyTwoFactor) */
     async login(body: { email: string; password: string }): Promise<SignInResult> {
         return this.signIn("/login", body);

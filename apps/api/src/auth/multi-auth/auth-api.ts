@@ -102,7 +102,9 @@ const passkeyContext = ({ req, body }: Ctx): PasskeyContext =>
 
 const ROUTES: Route[] = [
     // Sign-up and sign-in
-    ["POST", "/register", ({ sdk, body: b }) => sdk.register({ email: b.email, password: b.password, name: b.name, locale: b.locale })],
+    ["POST", "/register", ({ sdk, body: b }) => b.password === undefined
+        ? sdk.registerWithEmailCode({ email: b.email, name: b.name, locale: b.locale })
+        : sdk.register({ email: b.email, password: b.password, name: b.name, locale: b.locale })],
     ["POST", "/login", async (ctx) => result(await ctx.sdk.login({ email: ctx.body.email, password: ctx.body.password }), ctx)],
     ["POST", "/2fa/verify", async (ctx) => result(await ctx.sdk.verifyTwoFactor({ challenge: ctx.body.challenge, code: ctx.body.code }), ctx)],
     ["POST", "/email-code", ({ sdk, body: b }) => sdk.sendEmailCode(b.email)],

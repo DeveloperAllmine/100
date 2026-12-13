@@ -242,6 +242,14 @@ export class SDKClient {
         return this.request("/register", { body });
     }
 
+    /**
+     * Passwordless sign-up (project needs email-code sign-in on): emails a 6-digit code, no verification link.
+     * Finish with signInWithEmailCode, which also marks the email verified. Same answer if the email is taken.
+     */
+    registerWithEmailCode(body: Omit<RegisterRequest, "password">): Promise<{ success: true; requiresEmailCode: true }> {
+        return this.request("/register", { body });
+    }
+
     /** Signs in, or returns a TwoFactorChallenge when the user has 2FA on (finish with verifyTwoFactor). */
     async login(body: LoginRequest): Promise<LoginResponse | TwoFactorChallenge> {
         const deviceToken = (await this.storage?.get())?.deviceToken; // server mode: this device signed in before
