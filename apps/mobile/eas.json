@@ -14,7 +14,8 @@
   "submit": {
     "production": {
       "ios": {
-        "appName": "100: Consistency Challenge"
+        "appName": "100: Consistency Challenge",
+        "ascAppId": "6845460211"
       }
     }
   }
