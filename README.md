@@ -37,6 +37,12 @@ Kalıcı depolama (çeviri cache'i) MMKV kullandığı için gerçek kullanımda
 | Multi Auth | `apps/api/src/auth`, `apps/mobile/src/lib/auth.ts` | API: `AUTH_SECRET_KEY` (sk_…). Projede e-posta koduyla giriş açık olmalı |
 | TMS | `apps/mobile/src/lib/tms.ts`, gömülü `src/locales/en.json` | `EXPO_PUBLIC_TMS_PUBLIC_KEY`; boşsa yalnızca gömülü çeviriler |
 | OLM | `apps/mobile/src/lib/olm` | `EXPO_PUBLIC_OLM_URL`; boşsa kapalı. Şimdilik yalnızca Android kurulum bildirimi |
+| Coolify | kökteki `Dockerfile` | API'yi yayınlar (`api-100.happynation.ai`); env değerleri Coolify panelinde |
+| PostgreSQL | `apps/api/src/db` | `DATABASE_URL`; yayında zorunlu |
+| S3 uyumlu depo (R2 veya S3) | `apps/api/src/storage.ts` | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_PUBLIC_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+| picsum.photos | `apps/api/src/storage.ts` | `MOCK_PHOTOS=1`: bucket açılana kadar yer tutucu görseller, fotoğraflar saklanmaz |
+| Expo EAS (Build, Submit) | `apps/mobile/eas.json`, `app.json` | `production` profili; yayın API adresi ve TMS anahtarı `eas.json` içinde |
+| App Store Connect | `apps/mobile/eas.json` (`submit`) | iOS dağıtımı; bundle `com.baltech.hundreddev` |
 
 `src/auth/multi-auth` (API) ve `src/lib/multi-auth`, `src/lib/olm/client.ts` (mobil) ilgili SDK'ların kopyasıdır;
 elle düzenlenmez, yenisiyle değiştirilir. API kopyasında göreli import'lara `.js` eklenmiştir (Node ESM).
